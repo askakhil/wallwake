@@ -11,7 +11,7 @@ cd wallwake
 
 ## A. Build and tests
 
-- [ ] **A1.** `swift test` reports **21 tests in 5 suites passed**.
+- [ ] **A1.** `swift test` reports **35 tests in 7 suites passed**.
 - [ ] **A2.** `scripts/bundle.sh` ends with `Done: build/Wallwake.app`, and `archs: arm64`.
 - [ ] **A3.** The repo's **Actions** tab shows a green CI run on `main`.
 
@@ -27,7 +27,7 @@ cd wallwake
 ## C. Pills
 
 - [ ] **C1.** A pill sits in the **bottom-left**, centered in the Dock's height, with a green dot, "Awake" and "Wallwake · on power".
-- [ ] **C2.** A pill sits in the **bottom-right** with ⚡, adapter watts and battery %.
+- [ ] **C2.** A pill sits right of the Dock with two rows of stats (see F4).
 - [ ] **C3.** Neither pill overlaps a Dock icon.
 - [ ] **C4.** The left pill shows icons of other apps keeping the Mac awake (for example Claude or Muse), matching the `--status` list.
 - [ ] **C5.** Start a YouTube video in Chrome. Within ~2 s Chrome's icon appears **with a small green dot**. Pause it and close the tab, and it disappears.
@@ -50,3 +50,17 @@ cd wallwake
 ## D. Quit
 
 - [ ] **D1.** `pkill -f Wallwake.app/Contents/MacOS/Wallwake` makes the pills disappear, and B2's command shows nothing.
+
+## F. Dock anchoring and stats
+
+- [ ] **F1.** On first launch macOS asks for Accessibility; allow it. The menu then shows **✓ Following the Dock's edges**.
+- [ ] **F2.** The status pill's right edge and the stats pill's left edge each sit about 8 pt from the Dock.
+- [ ] **F3.** Open an app that isn't in the Dock. Within about a second, both pills glide outward. Quit it, and they glide back.
+- [ ] **F4.** The stats pill shows two rows: ⚡ W, battery %, ↓, ↑ on top; CPU, GPU, RAM, temp below. Values update every second.
+- [ ] **F5.** Values roughly match Activity Monitor (CPU %, Memory Used) and `ioreg -rw0 -c IOAccelerator | grep "Device Utilization"` (GPU).
+- [ ] **F6.** Start a big download. ↓ climbs to MB/s.
+- [ ] **F7.** Menu → Stats beside the Dock → GPU → Show off. GPU disappears instantly. Turn it back on.
+- [ ] **F8.** Temperature → Top row. Temp moves to the end of the top row. Move left: it swaps with its neighbour.
+- [ ] **F9.** Quit and relaunch. The stats layout from F7–F8 is kept. **Reset stats layout** restores the defaults.
+- [ ] **F10.** Make the Dock bigger (System Settings → Desktop & Dock → Size). Labels shorten, then stats drop with "+n", and the status pill collapses to icons, then to its dot. Neither pill overlaps the Dock.
+- [ ] **F11.** In Activity Monitor, Wallwake uses about 1% CPU or less.

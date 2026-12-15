@@ -6,6 +6,8 @@ if CommandLine.arguments.contains("--status") {
     let snapshot = AssertionSnapshot(records: AssertionScanner.readRecords())
     print(StatusReport.text(onACPower: reading.onACPower, adapterWatts: reading.adapterWatts, snapshot: snapshot))
     print("Login:   \(LoginItem.statusText)")
+    let dock = MainActor.assumeIsolated { DockFrameReader.frame() }
+    print("Dock:    " + (dock.map { "x \(Int($0.minX)) y \(Int($0.minY)) w \(Int($0.width)) h \(Int($0.height))" } ?? "unknown (no Accessibility permission)"))
     exit(0)
 }
 

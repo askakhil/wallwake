@@ -8,17 +8,32 @@ import WallwakeCore
 @MainActor
 enum PillRenderer {
     static func run(outputDirectory: URL) throws {
-        let model = OverlayModel()
+        var state = OverlayState()
         let power = PowerMonitor.read()
-        let holding = AwakePolicy().decision(onACPower: power.onACPower)
-        model.update(power: power, holding: holding, snapshot: AssertionSnapshot(records: AssertionScanner.readRecords()))
+        let mode = AwakeMode.macAndScreen
+        let holding = mode.policy.decision(onACPower: power.onACPower)
+        state.update(power: power, holding: holding, snapshot: AssertionSnapshot(records: AssertionScanner.readRecords()), mode: mode)
+
+        let sampler = MetricsSampler()
+        sampler.sample()
+        Thread.sleep(forTimeInterval: 1)
+        sampler.sample()
+        state.update(metrics: sampler.values)
 
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
-        try write(StatusPill(model: model), to: outputDirectory.appendingPathComponent("pill-status.png"))
-        try write(PowerPill(model: model), to: outputDirectory.appendingPathComponent("pill-power.png"))
+        let rows = ModuleConfig.default.rows
+        try write(StatusPill(state: state), to: outputDirectory, "pill-status.png")
+        try write(StatusPill(state: state, variant: .iconsOnly), to: outputDirectory, "pill-status-icons.png")
+        try write(StatusPill(state: state, variant: .dotOnly), to: outputDirectory, "pill-status-dot.png")
+        try write(StatsPill(values: state.metrics, rows: rows), to: outputDirectory, "pill-stats.png")
+        try write(StatsPill(values: state.metrics, rows: rows, compact: true), to: outputDirectory, "pill-stats-compact.png")
+        try write(StatsPill(values: state.metrics, rows: rows.droppingOne().droppingOne(), compact: true, hidden: 2), to: outputDirectory, "pill-stats-tight.png")
+        try write(StatusPill(state: state, height: 66), to: outputDirectory, "pill-status-dock-height.png")
+        try write(StatsPill(values: state.metrics, rows: rows, height: 66), to: outputDirectory, "pill-stats-dock-height.png")
     }
 
-    private static func write<V: View>(_ view: V, to url: URL) throws {
+    private static func write<V: View>(_ view: V, to directory: URL, _ name: String) throws {
+        let url = directory.appendingPathComponent(name)
         let host = NSHostingView(rootView: view.padding(14).background(Color(red: 0.07, green: 0.16, blue: 0.13)))
         host.frame.size = host.fittingSize
         host.layoutSubtreeIfNeeded()

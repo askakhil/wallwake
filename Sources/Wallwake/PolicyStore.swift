@@ -24,4 +24,18 @@ enum PolicyStore {
     static var showMenuBarIcon: Bool {
         UserDefaults.standard.bool(forKey: showMenuBarIconKey)
     }
+
+    private static let modulesKey = "modules"
+
+    static func loadModules() -> ModuleConfig {
+        guard let data = UserDefaults.standard.data(forKey: modulesKey),
+              let config = try? JSONDecoder().decode(ModuleConfig.self, from: data) else { return .default }
+        return config.normalized()
+    }
+
+    static func saveModules(_ config: ModuleConfig) {
+        if let data = try? JSONEncoder().encode(config) {
+            UserDefaults.standard.set(data, forKey: modulesKey)
+        }
+    }
 }

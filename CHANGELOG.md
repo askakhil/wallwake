@@ -12,6 +12,13 @@
 - Menu bar icon: a status line using the pill's wording, a three-mode picker for when plugged in (Mac and screen on / Mac on, screen can lock / Off), Start at login, and Quit. Choices persist; the icon can be hidden with `defaults write dev.wallwake.Wallwake showMenuBarIcon -bool false`.
 - Launch at login (`SMAppService`), registered automatically on first launch.
 - `scripts/install.sh` installs to `/Applications`.
+- Pills hug the Dock's live edges (read via Accessibility) and glide as it grows or shrinks; corner fallback without permission.
+- Stats pill with two rows: power draw, battery, download/upload speed, CPU, GPU, RAM, SoC temperature, sampled every second (only the stats shown).
+- "Stats beside the Dock" menu: per-stat show, top/bottom row, move left/right, reset.
+- Pills take the Dock's exact height and a Dock-like corner radius, centered on it, and sit one level below the Dock so its icons draw on top.
+- `bundle.sh` signs with an Apple Development or Developer ID certificate when available, so Accessibility survives rebuilds.
+- `--status` prints the Dock frame.
+- Responsive pills: compact labels, then "+n" hidden stats; status pill collapses to icons, then to its dot.
 - SwiftPM scaffold: `WallwakeCore` library, `Wallwake` app, Swift Testing suite.
 - `AwakePolicy`: holds the Mac awake only when enabled and on AC power.
 - `scripts/bundle.sh` to build an ad-hoc signed `Wallwake.app`.

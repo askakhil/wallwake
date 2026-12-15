@@ -2,16 +2,21 @@ import AppKit
 import WallwakeCore
 
 @MainActor
-final class StatusItemController: NSObject {
+final class StatusItemController: NSObject, NSMenuDelegate {
     var onPolicyChange: ((AwakePolicy) -> Void)?
+    var onModulesChange: ((ModuleConfig) -> Void)?
     private(set) var policy: AwakePolicy
+    private(set) var modules: ModuleConfig
     private var item: NSStatusItem?
     private let headlineItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var modeItems: [AwakeMode: NSMenuItem] = [:]
+    private let statsMenu = NSMenu(title: "Stats")
+    private let dockItem = NSMenuItem(title: "", action: #selector(enableDockTracking), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Start at login", action: #selector(toggleLogin), keyEquivalent: "")
 
-    init(policy: AwakePolicy) {
+    init(policy: AwakePolicy, modules: ModuleConfig) {
         self.policy = policy
+        self.modules = modules
         super.init()
     }
 
@@ -39,6 +44,15 @@ final class StatusItemController: NSObject {
         }
         menu.addItem(.separator())
 
+        let statsItem = NSMenuItem(title: "Stats beside the Dock", action: nil, keyEquivalent: "")
+        statsMenu.delegate = self
+        statsMenu.autoenablesItems = false
+        statsItem.submenu = statsMenu
+        menu.addItem(statsItem)
+        dockItem.target = self
+        menu.addItem(dockItem)
+        menu.addItem(.separator())
+
         loginItem.target = self
         menu.addItem(loginItem)
         menu.addItem(NSMenuItem(title: "Quit Wallwake", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -63,6 +77,94 @@ final class StatusItemController: NSObject {
             menuItem.state = itemMode == mode ? .on : .off
         }
         loginItem.state = LoginItem.isEnabled ? .on : .off
+        let trusted = DockFrameReader.isTrusted
+        dockItem.title = trusted ? "Following the Dock's edges" : "Follow the Dock's edges (needs Accessibility)…"
+        dockItem.state = trusted ? .on : .off
+        dockItem.isEnabled = !trusted
+    }
+
+    // MARK: Stats submenu
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === statsMenu else { return }
+        menu.removeAllItems()
+        let hint = NSMenuItem(title: "Each stat: show, row, order", action: nil, keyEquivalent: "")
+        hint.isEnabled = false
+        menu.addItem(hint)
+        for setting in modules.modules {
+            let kindItem = NSMenuItem(title: setting.kind.title, action: nil, keyEquivalent: "")
+            kindItem.state = setting.enabled ? .on : .off
+            kindItem.submenu = submenu(for: setting)
+            menu.addItem(kindItem)
+        }
+        menu.addItem(.separator())
+        menu.addItem(action("Reset stats layout", #selector(resetModules), kind: nil))
+    }
+
+    private func submenu(for setting: ModuleSetting) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let show = action("Show", #selector(toggleModule(_:)), kind: setting.kind)
+        show.state = setting.enabled ? .on : .off
+        menu.addItem(show)
+        menu.addItem(.separator())
+        for row in MetricRow.allCases {
+            let rowItem = action(row == .top ? "Top row" : "Bottom row", #selector(setModuleRow(_:)), kind: setting.kind)
+            rowItem.tag = row == .top ? 0 : 1
+            rowItem.state = setting.row == row ? .on : .off
+            menu.addItem(rowItem)
+        }
+        menu.addItem(.separator())
+        let left = action("Move left", #selector(moveModule(_:)), kind: setting.kind)
+        left.tag = -1
+        let right = action("Move right", #selector(moveModule(_:)), kind: setting.kind)
+        right.tag = 1
+        left.isEnabled = setting.enabled
+        right.isEnabled = setting.enabled
+        menu.addItem(left)
+        menu.addItem(right)
+        return menu
+    }
+
+    private func action(_ title: String, _ selector: Selector, kind: MetricKind?) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+        item.target = self
+        item.representedObject = kind?.rawValue
+        return item
+    }
+
+    private func kind(of sender: NSMenuItem) -> MetricKind? {
+        (sender.representedObject as? String).flatMap(MetricKind.init(rawValue:))
+    }
+
+    @objc private func toggleModule(_ sender: NSMenuItem) {
+        guard let kind = kind(of: sender) else { return }
+        modules.setEnabled(kind, !(modules.setting(for: kind)?.enabled ?? false))
+        onModulesChange?(modules)
+    }
+
+    @objc private func setModuleRow(_ sender: NSMenuItem) {
+        guard let kind = kind(of: sender) else { return }
+        modules.setRow(kind, sender.tag == 0 ? .top : .bottom)
+        onModulesChange?(modules)
+    }
+
+    @objc private func moveModule(_ sender: NSMenuItem) {
+        guard let kind = kind(of: sender) else { return }
+        modules.move(kind, by: sender.tag)
+        onModulesChange?(modules)
+    }
+
+    @objc private func resetModules() {
+        modules = .default
+        onModulesChange?(modules)
+    }
+
+    // MARK: Other actions
+
+    @objc private func enableDockTracking() {
+        DockFrameReader.requestTrust()
+        DockFrameReader.openAccessibilitySettings()
     }
 
     @objc private func selectMode(_ sender: NSMenuItem) {

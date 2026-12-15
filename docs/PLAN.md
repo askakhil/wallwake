@@ -160,8 +160,8 @@ wallwake/
 | M0 ✅ | Repo scaffold, SwiftPM, CI, MIT license | `swift test` passes locally (4/4); `.app` bundles, signs and launches; arm64 + universal. CI not yet run (no remote) |
 | M1 🟡 | PowerMonitor + AwakeEngine + AssertionScanner + `--status` | ✅ battery: app holds nothing; ✅ the same IOKit calls appear in `pmset` and in `--status`, and release cleanly; ✅ 12/12 tests; ✅ AC (2026-12-15): the app holds display + system, as shown in `pmset` and `--status`. ⏳ Still to check: no lock after 10 min idle on AC. Note: `dasd` (an Apple daemon) shows as a holder, so consider hiding it in M2 |
 | M2 🟡 | Overlay pills in the Dock gaps (no stats yet) | ✅ both pills are on screen at window layer 21 (Dock is 20), left at x=12 and right at the right edge, centered in the 90 pt Dock strip; ✅ click-through; ✅ renders checked as PNG (`--render-pills`). Right pill shows power (W, battery %) until M3. ⏳ To check by eye: Space switches and fullscreen. Moved to M4: ⌥ makes pills clickable (nothing to click until Settings exists) |
-| M2.1 | Dock-anchored pills (§2.3b) | Pills follow the Dock edge within 2 s when apps launch or quit, never overlap it, and collapse when space is tight; corner fallback works without permission |
-| M3 | Metrics readers + configurable two-row modules (§2.3a) | Values match Stats.app within ±5% over 1 min; Wallwake itself uses <1% CPU |
+| M2.1 ✅ | Dock-anchored pills (§2.3b) | Pills follow the Dock edge within 2 s when apps launch or quit, never overlap it, and collapse when space is tight; corner fallback works without permission |
+| M3 ✅ | Metrics readers + configurable two-row modules (§2.3a; network added by request, set from the menu rather than `defaults`) | Values match Stats.app within ±5% over 1 min; Wallwake itself uses <1% CPU |
 | M4 | Settings, hotkey, login item, icon | Fresh install → onboarding → reboot → app auto-starts |
 | M5 | README, screenshots, GIF, v0.1.0 release | Someone can install from the Release zip by following only the README |
 

@@ -22,8 +22,16 @@ cp "$BIN_DIR/Wallwake" "$APP/Contents/MacOS/Wallwake"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Resources/Info.plist > "$APP/Contents/Info.plist"
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 
-echo "==> [3/4] ad-hoc codesign"
-codesign --force --sign - --timestamp=none "$APP"
+# A real signing identity keeps macOS permissions (Accessibility) across rebuilds;
+# ad-hoc signatures change every build. Override with WALLWAKE_SIGN_IDENTITY.
+IDENTITY="${WALLWAKE_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development|Developer ID Application/ {print $2; exit}')}"
+if [[ -n "$IDENTITY" ]]; then
+    echo "==> [3/4] codesign (developer identity)"
+    codesign --force --sign "$IDENTITY" --timestamp=none "$APP"
+else
+    echo "==> [3/4] codesign (ad-hoc; permissions may need re-granting after rebuilds)"
+    codesign --force --sign - --timestamp=none "$APP"
+fi
 
 echo "==> [4/4] verify"
 codesign --verify --strict "$APP"

@@ -12,12 +12,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/pill-status.png" alt="Status pill: green dot, 'Awake · Wallwake · on power', with Claude and Muse app icons" height="73">
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/screenshots/pill-power.png" alt="Power pill: lightning bolt, '20 W · 87%'" height="59">
+  <img src="docs/screenshots/pill-status.png" alt="Status pill: green dot, 'Awake · Wallwake · on power', with Claude and Muse app icons" height="71">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/pill-stats.png" alt="Stats pill, two rows: power 14.1 W, battery 83%, download 6 KB/s, upload 48 KB/s; CPU 15%, GPU 12%, RAM 21.2 GB, temp 40°C" height="74">
 </p>
 
-> **Status: early development (v0.0.1).** Keep-awake and the Dock pills work. Live stats, settings and a signed release are on the [roadmap](#roadmap).
+> **Status: early development (v0.0.1).** Keep-awake, the Dock-hugging pills and live stats work. A settings window and a signed release are on the [roadmap](#roadmap).
 
 ---
 
@@ -50,8 +50,9 @@ Wallwake fixes both:
 | 🔌 **Awake on power only** | Holds display and system sleep off on AC; releases within a second of unplugging |
 | 🧹 **Nothing to undo** | No `sudo`, no `pmset` changes; quitting or crashing releases everything |
 | 👀 **Who's holding it** | Shows the icon of every app keeping the Mac awake; a green corner dot means it keeps the display on |
-| 🧭 **Dock-side pills** | Sit in the empty space beside the Dock, follow Dock and screen changes, show on every Space and over fullscreen apps, and are click-through |
-| ⚡ **Power at a glance** | Adapter wattage and battery % |
+| 🧭 **Dock-hugging pills** | Sit right against the Dock's edges and glide along as it grows or shrinks; show on every Space and over fullscreen apps; click-through |
+| 📊 **Live stats** | Power draw, battery, download/upload speed, CPU, GPU, RAM, SoC temperature. Updated every second; each can be turned on or off, put in the top or bottom row, and reordered |
+| 📐 **Responsive** | When the gap beside the Dock shrinks, labels shorten, then stats drop off with a "+n", then the status pill collapses to icons and finally to its dot |
 | 🖥️ **CLI status** | `Wallwake --status` prints the same information in Terminal |
 
 ### Status dot
@@ -61,6 +62,32 @@ Wallwake fixes both:
 | 🟢 | **Awake** | Something holds the display on, so the screen won't sleep or lock |
 | 🟠 | **Screen can lock** | The Mac stays awake, but the display can still sleep and lock |
 | ⚪ | **Can sleep** | Nothing is holding the Mac awake |
+
+### Stats pill
+
+| Stat | Source | Default row |
+|---|---|---|
+| ⚡ Power draw (W) | Whole-system load from the battery's power telemetry (falls back to adapter watts) | Top |
+| 🔋 Battery % | Power-source info | Top |
+| ↓ Download / ↑ Upload | Byte counters on physical interfaces (no VPN tunnels or loopback) | Top |
+| CPU % | All cores, busy vs idle ticks | Bottom |
+| GPU % | GPU "Device Utilization" | Bottom |
+| RAM | Memory used, counted like Activity Monitor (app + wired + compressed) | Bottom |
+| Temp | Average of the SoC die sensors | Bottom |
+
+Only the stats you turn on are sampled, and sampling pauses while the displays sleep. Wallwake itself uses about 0.3% CPU.
+
+As the gap gets tighter the pill adapts:
+
+<p>
+  <img src="docs/screenshots/pill-stats-compact.png" alt="Compact stats pill without text labels" height="74">
+  &nbsp;
+  <img src="docs/screenshots/pill-stats-tight.png" alt="Tight stats pill with two stats hidden, shown as +2" height="74">
+  &nbsp;
+  <img src="docs/screenshots/pill-status-icons.png" alt="Status pill collapsed to dot and app icons" height="62">
+  &nbsp;
+  <img src="docs/screenshots/pill-status-dot.png" alt="Status pill collapsed to the dot only" height="51">
+</p>
 
 ## Install
 
@@ -73,6 +100,10 @@ scripts/install.sh
 ```
 
 `install.sh` builds the app, copies it to `/Applications` and launches it. On first launch Wallwake adds itself to **Login Items**, so it starts again after every restart, even if you quit it. You can turn this off from the menu bar icon or in System Settings → General → Login Items.
+
+On first launch, macOS also asks to give Wallwake **Accessibility** access. That's only used to read where the Dock is, so the pills can hug its edges. Without it, the pills sit in the screen corners instead. You can grant it later from the menu: **Follow the Dock's edges…**.
+
+> `bundle.sh` signs with your Apple Development or Developer ID certificate if you have one, so the Accessibility permission survives rebuilds. Without one, builds are ad-hoc signed, and after each rebuild you may need to turn Wallwake's switch off and on in System Settings → Privacy & Security → Accessibility.
 
 `scripts/bundle.sh --universal` builds for both Apple Silicon and Intel.
 
@@ -90,6 +121,9 @@ Once it's running, the pills appear in the bottom corners beside the Dock. Wallw
    ○ Keep Mac on, let screen sleep & lock
    ○ Off: normal sleep
  ─────────────────────────────────────
+   Stats beside the Dock              ›
+ ✓ Following the Dock's edges
+ ─────────────────────────────────────
  ✓ Start at login
    Quit Wallwake
 ```
@@ -101,6 +135,8 @@ The top line uses the same wording as the pill. Pick one mode:
 | Keep Mac and screen on (no auto-lock) | No | No |
 | Keep Mac on, let screen sleep & lock | No | Yes |
 | Off: normal sleep | Your macOS settings | Your macOS settings |
+
+**Stats beside the Dock** opens a submenu with one entry per stat (✓ when shown). Each entry has **Show**, **Top row / Bottom row** and **Move left / Move right**, and there's a **Reset stats layout** at the end. Changes apply instantly and persist.
 
 Modes apply only while plugged in. On battery, Wallwake always lets your Mac sleep. The icon is filled while Wallwake holds the Mac awake, and slashed when the mode is Off. Your choice persists across restarts. **Start at login** brings Wallwake back after every restart, and **Quit** releases everything.
 
@@ -149,7 +185,9 @@ Wallwake uses the same IOKit **power assertions** as `caffeinate`, gated on the 
 | Power watcher | `IOPSNotificationCreateRunLoopSource` | Notices plug and unplug, adapter W and battery % |
 | Awake engine | `IOPMAssertionCreateWithName` | Holds `PreventUserIdleDisplaySleep` and `PreventUserIdleSystemSleep` only on AC |
 | Holder scanner | `IOPMCopyAssertionsByProcess` | Every 2 s, lists other apps' sleep and display assertions (hides `powerd` and `WindowServer` internals) |
-| Pills | `NSPanel` + SwiftUI | Borderless, non-activating, click-through panels one level above the Dock, placed in the Dock strip from `NSScreen.visibleFrame` |
+| Dock tracker | Accessibility (`AXList` of the Dock) | Reads the Dock's frame every 2 s and right after any app launches or quits |
+| Pills | `NSPanel` + SwiftUI | Borderless, non-activating, click-through panels one level below the Dock, so Dock icons (and magnification) always draw on top. With a known Dock they take its exact height and are centered on it. Each picks the richest layout that fits the gap and animates to its new frame |
+| Stats | `host_processor_info`, `host_statistics64`, IORegistry (`IOAccelerator`, `AppleSmartBattery`), `getifaddrs`, HID temperature sensors | Sampled every second, only for stats that are shown |
 
 macOS ties assertions to the process, so they disappear if Wallwake quits or crashes. Your Mac can never get stuck awake.
 
@@ -159,8 +197,8 @@ Read more in [docs/PLAN.md](docs/PLAN.md) (design decisions, edge cases, milesto
 
 - **Closing the lid** still sleeps the Mac unless an external display is connected. Assertions can't override clamshell sleep.
 - **Dock on the left or right side:** the pills fall back to the bottom corners of the screen.
+- **Temperature** uses IOKit functions that aren't in Apple's public headers (the same ones the Stats app uses). If a macOS update removes them, Temp shows "—".
 - **No signed release yet:** you build it yourself (see [Install](#install)).
-- **Pills sit on the bottom corners**, which assumes the gaps beside the Dock are wide enough. With a very wide Dock they may overlap it (fix planned via an optional Accessibility check).
 
 ## Roadmap
 
@@ -169,7 +207,8 @@ Read more in [docs/PLAN.md](docs/PLAN.md) (design decisions, edge cases, milesto
 | M0 | ✅ | SwiftPM scaffold, CI, tests |
 | M1 | ✅ | AC-only keep-awake engine, holder scanner, `--status` |
 | M2 | ✅ | Dock-side pills |
-| M3 | ⏳ | Live stats in the right pill: CPU, GPU, RAM, temp, power draw, network |
+| M2.1 | ✅ | Pills hug the Dock's live edges and reflow to fit |
+| M3 | ✅ | Live stats: power, battery, ↓/↑, CPU, GPU, RAM, temp; per-stat show, row and order |
 | M4 | 🟡 | ✅ menu bar on/off, ✅ launch at login; ⏳ settings window (stats layout), ⌥-click pills, hotkey, app icon |
 | M5 | ⏳ | Signed release, hero GIF |
 

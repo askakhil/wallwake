@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let engine = AwakeEngine()
     private let scanner = AssertionScanner()
     private let overlay = OverlayController()
+    private let sampler = MetricsSampler()
     private var policy = AwakePolicy()
     private var statusItem: StatusItemController?
 
@@ -17,28 +18,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PolicyStore.registerDefaults()
         policy = PolicyStore.load()
         LoginItem.setUpOnFirstLaunch()
+        applyModules(PolicyStore.loadModules())
+
         if PolicyStore.showMenuBarIcon {
-            let controller = StatusItemController(policy: policy)
+            let controller = StatusItemController(policy: policy, modules: overlay.state.modules)
             controller.onPolicyChange = { [weak self] newPolicy in
                 self?.policy = newPolicy
                 PolicyStore.save(newPolicy)
                 self?.reevaluate()
             }
+            controller.onModulesChange = { [weak self] modules in
+                PolicyStore.saveModules(modules)
+                self?.applyModules(modules)
+                self?.overlay.render()
+            }
             controller.install()
             statusItem = controller
         }
+        if !DockFrameReader.isTrusted, !UserDefaults.standard.bool(forKey: "didAskAccessibility") {
+            UserDefaults.standard.set(true, forKey: "didAskAccessibility")
+            DockFrameReader.requestTrust()
+        }
+
         power.onChange = { [weak self] reading in
             self?.log.notice("Power changed: AC=\(reading.onACPower)")
             self?.reevaluate()
         }
-        scanner.onChange = { [weak self] snapshot in
-            let names = snapshot.holders.map(\.processName).joined(separator: ", ")
-            self?.log.notice("Holders: \(names, privacy: .public)")
-            self?.refreshOverlay()
+        scanner.onChange = { [weak self] _ in self?.refreshOverlay() }
+        sampler.onSample = { [weak self] values in
+            self?.overlay.state.update(metrics: values)
+            self?.overlay.render()
         }
         power.start()
         scanner.start()
         overlay.start()
+        sampler.start()
         reevaluate()
     }
 
@@ -47,8 +61,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        log.notice("Reopen requested; settings window arrives in M4")
-        return false
+        false
+    }
+
+    private func applyModules(_ modules: ModuleConfig) {
+        overlay.state.modules = modules
+        sampler.enabled = modules.enabledKinds
     }
 
     private func reevaluate() {
@@ -57,8 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshOverlay() {
-        overlay.model.update(power: power.reading, holding: engine.holding, snapshot: scanner.snapshot)
-        overlay.contentChanged()
+        overlay.state.update(power: power.reading, holding: engine.holding, snapshot: scanner.snapshot, mode: AwakeMode(policy: policy))
+        overlay.render()
         statusItem?.refresh(
             onACPower: power.reading.onACPower,
             holding: engine.holding,

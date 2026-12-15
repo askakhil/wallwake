@@ -2,8 +2,14 @@ import AppKit
 import SwiftUI
 import WallwakeCore
 
+enum StatusVariant: CaseIterable {
+    case full, iconsOnly, dotOnly
+}
+
 struct StatusPill: View {
-    let model: OverlayModel
+    let state: OverlayState
+    var variant: StatusVariant = .full
+    var height: CGFloat? = nil
     private let maxBadges = 5
 
     var body: some View {
@@ -13,20 +19,19 @@ struct StatusPill: View {
                 .frame(width: 9, height: 9)
                 .shadow(color: tint.opacity(0.9), radius: 4)
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                Text(subtitle)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+            if variant == .full {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 12, weight: .semibold))
+                    Text(subtitle).font(.system(size: 10)).foregroundStyle(.secondary)
+                }
             }
 
-            if !model.badges.isEmpty {
-                Rectangle()
-                    .fill(.white.opacity(0.15))
-                    .frame(width: 1, height: 24)
+            if variant != .dotOnly, !state.badges.isEmpty {
+                if variant == .full {
+                    Rectangle().fill(.white.opacity(0.15)).frame(width: 1, height: 24)
+                }
                 HStack(spacing: 4) {
-                    ForEach(model.badges.prefix(maxBadges)) { badge in
+                    ForEach(state.badges.prefix(maxBadges)) { badge in
                         Image(nsImage: badge.icon)
                             .resizable()
                             .frame(width: 20, height: 20)
@@ -37,19 +42,19 @@ struct StatusPill: View {
                                 }
                             }
                     }
-                    if model.badges.count > maxBadges {
-                        Text("+\(model.badges.count - maxBadges)")
+                    if state.badges.count > maxBadges {
+                        Text("+\(state.badges.count - maxBadges)")
                             .font(.system(size: 10, weight: .medium).monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                 }
             }
         }
-        .modifier(PillChrome())
+        .modifier(PillChrome(height: height))
     }
 
     private var tint: Color {
-        switch model.status {
+        switch state.status {
         case .displayAwake: .green
         case .systemAwakeOnly: .orange
         case .sleepAllowed: .gray
@@ -57,7 +62,7 @@ struct StatusPill: View {
     }
 
     private var title: String {
-        switch model.status {
+        switch state.status {
         case .displayAwake: "Awake"
         case .systemAwakeOnly: "Screen can lock"
         case .sleepAllowed: "Can sleep"
@@ -65,45 +70,131 @@ struct StatusPill: View {
     }
 
     private var subtitle: String {
-        if model.wallwakeHolding { return "Wallwake · on power" }
-        return model.onACPower ? "Plugged in · Wallwake off" : "On battery · Wallwake off"
+        if state.wallwakeHolding { return "Wallwake · on power" }
+        if state.mode == .off { return "Wallwake off" }
+        return state.metrics.onACPower ? "Plugged in · Wallwake idle" : "On battery · normal sleep"
     }
 }
 
-struct PowerPill: View {
-    let model: OverlayModel
+struct StatsPill: View {
+    let values: MetricValues
+    let rows: StatsRows
+    var compact = false
+    var hidden = 0
+    var height: CGFloat? = nil
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: model.onACPower ? "bolt.fill" : "battery.75percent")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(model.onACPower ? .yellow : .secondary)
-            Text(label)
-                .font(.system(size: 12, weight: .medium).monospacedDigit())
+        VStack(alignment: .leading, spacing: 4) {
+            if !rows.top.isEmpty { row(rows.top, showsHidden: rows.bottom.isEmpty) }
+            if !rows.bottom.isEmpty { row(rows.bottom, showsHidden: true) }
         }
-        .modifier(PillChrome())
+        .modifier(PillChrome(height: height))
     }
 
-    private var label: String {
-        var parts: [String] = []
-        if model.onACPower, let watts = model.adapterWatts { parts.append("\(watts) W") }
-        if let percent = model.batteryPercent { parts.append("\(percent)%") }
-        if parts.isEmpty { parts.append(model.onACPower ? "AC" : "Battery") }
-        return parts.joined(separator: " · ")
+    private func row(_ kinds: [MetricKind], showsHidden: Bool) -> some View {
+        HStack(spacing: compact ? 8 : 11) {
+            ForEach(kinds, id: \.self) { kind in
+                ModuleView(kind: kind, values: values, compact: compact)
+            }
+            if showsHidden, hidden > 0 {
+                Text("+\(hidden)")
+                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
-private struct PillChrome: ViewModifier {
+private struct ModuleView: View {
+    let kind: MetricKind
+    let values: MetricValues
+    let compact: Bool
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(tint)
+                .fixedSize()
+                .frame(minWidth: 11)
+            if !compact {
+                Text(MetricFormat.label(kind))
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            Text(MetricFormat.value(kind, values))
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: minValueWidth, alignment: .leading)
+        }
+        .fixedSize()
+        .animation(.easeInOut(duration: 0.2), value: compact)
+    }
+
+    private var symbol: String {
+        switch kind {
+        case .power: "bolt.fill"
+        case .battery:
+            switch values.batteryPercent ?? 100 {
+            case ..<20: "battery.25percent"
+            case ..<50: "battery.50percent"
+            case ..<85: "battery.75percent"
+            default: "battery.100percent"
+            }
+        case .download: "arrow.down"
+        case .upload: "arrow.up"
+        case .cpu: "cpu"
+        case .gpu: "cube"
+        case .ram: "memorychip"
+        case .temp: "thermometer.medium"
+        }
+    }
+
+    private var tint: Color {
+        switch kind {
+        case .power: values.onACPower ? .yellow : .secondary
+        case .battery: (values.batteryPercent ?? 100) < 20 ? .red : .secondary
+        case .download: .cyan
+        case .upload: .pink
+        case .temp: (values.temperatureCelsius ?? 0) >= 85 ? .red : .secondary
+        default: .secondary
+        }
+    }
+
+    /// Fixed minimum widths keep the pill from jittering as numbers change.
+    private var minValueWidth: CGFloat {
+        switch kind {
+        case .download, .upload: 54
+        case .power, .ram: 44
+        case .battery, .cpu, .gpu: 30
+        case .temp: 32
+        }
+    }
+}
+
+/// Pill background. With a known Dock height the pill takes exactly that height and a
+/// Dock-like corner radius, with its content centered vertically.
+struct PillChrome: ViewModifier {
+    var height: CGFloat?
+
+    private var radius: CGFloat {
+        guard let height else { return 12 }
+        return min(height * 0.32, 26)
+    }
+
     func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let sized = content
+            .padding(.horizontal, height == nil ? 12 : max(12, radius * 0.6))
+            .padding(.vertical, height == nil ? 7 : 0)
+            .frame(height: height)
+        return sized
             .background(VisualEffectBackground())
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(.white.opacity(0.12), lineWidth: 1)
-            )
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 1))
             .environment(\.colorScheme, .dark)
             .fixedSize()
     }
