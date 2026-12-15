@@ -38,6 +38,14 @@ cd wallwake
 - [ ] **C10.** Change the Dock size (System Settings → Desktop & Dock). Within ~2 s the pills re-center in the new Dock height.
 - [ ] **C11.** Turn on Dock auto-hide. The pills move to 12 pt above the bottom edge.
 
+## E. Menu bar and login (run `scripts/install.sh` first)
+
+- [ ] **E1.** A ⚡-in-a-circle icon appears in the menu bar. Its menu shows the current state, three toggles, and Quit.
+- [ ] **E2.** Untick **Keep awake on power**. The icon turns slashed, and `pmset -g assertions | grep -c Wallwake` prints 0. Tick it again and it prints 2.
+- [ ] **E3.** Untick **Keep display awake**. Only `PreventUserIdleSystemSleep` remains, and the pill turns 🟠 unless another app holds the display.
+- [ ] **E4.** `/Applications/Wallwake.app/Contents/MacOS/Wallwake --status` shows `Login: on (starts at login)`, and Wallwake is listed in System Settings → General → Login Items.
+- [ ] **E5.** Quit from the menu, then restart the Mac. Wallwake is running again after login, with the same toggle choices.
+
 ## D. Quit
 
 - [ ] **D1.** `pkill -f Wallwake.app/Contents/MacOS/Wallwake` makes the pills disappear, and B2's command shows nothing.

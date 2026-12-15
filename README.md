@@ -69,17 +69,35 @@ There's no signed download yet, so build from source. You need macOS 14+ and Xco
 ```bash
 git clone https://github.com/askakhil/wallwake.git
 cd wallwake
-scripts/bundle.sh
-open build/Wallwake.app
+scripts/install.sh
 ```
 
-Optionally, move `build/Wallwake.app` to `/Applications`. Launch-at-login is coming in [M4](#roadmap).
+`install.sh` builds the app, copies it to `/Applications` and launches it. On first launch Wallwake adds itself to **Login Items**, so it starts again after every restart, even if you quit it. You can turn this off from the menu bar icon or in System Settings → General → Login Items.
 
 `scripts/bundle.sh --universal` builds for both Apple Silicon and Intel.
 
 ## Usage
 
-Wallwake has no Dock icon and no menu bar item. Once it's running, the pills appear in the bottom corners beside the Dock.
+Once it's running, the pills appear in the bottom corners beside the Dock. Wallwake has no Dock icon.
+
+**Menu bar icon (⚡ in a circle)**
+
+| Item | Does |
+|---|---|
+| Keep awake on power | Master on/off switch |
+| Keep display awake (no lock) | Off means only the Mac stays awake, so the screen may lock |
+| Open at login | Start Wallwake after every restart |
+| Quit Wallwake | Stops it and releases everything; it comes back at next login if that's on |
+
+The icon is filled while Wallwake is holding the Mac awake, and slashed when switched off. Your choices persist across restarts.
+
+To keep the menu bar clean, hide the icon (the pills keep working), then relaunch Wallwake:
+
+```bash
+defaults write dev.wallwake.Wallwake showMenuBarIcon -bool false
+```
+
+If you don't see the icon on a notched MacBook, it may be hidden behind the notch or switched off in System Settings → Menu Bar.
 
 **Check from Terminal**
 
@@ -101,7 +119,9 @@ Holders:
 
 You can cross-check with macOS's own tool: `pmset -g assertions`.
 
-**Quit**
+`--status` also prints a `Login:` line showing whether Wallwake starts at login.
+
+**Quit:** use the menu bar icon, or:
 
 ```bash
 pkill -f Wallwake.app/Contents/MacOS/Wallwake
@@ -137,7 +157,7 @@ Read more in [docs/PLAN.md](docs/PLAN.md) (design decisions, edge cases, milesto
 | M1 | ✅ | AC-only keep-awake engine, holder scanner, `--status` |
 | M2 | ✅ | Dock-side pills |
 | M3 | ⏳ | Live stats in the right pill: CPU, GPU, RAM, temp, power draw, network |
-| M4 | ⏳ | Settings window, ⌥-click pills, hotkey, launch at login, app icon |
+| M4 | 🟡 | ✅ menu bar on/off, ✅ launch at login; ⏳ settings window (stats layout), ⌥-click pills, hotkey, app icon |
 | M5 | ⏳ | Signed release, hero GIF |
 
 ## Development
@@ -158,6 +178,7 @@ You can also open `Package.swift` in Xcode.
 | `Tests/WallwakeCoreTests` | Tests, including fixtures captured from a real Mac |
 | `Resources/Info.plist` | Bundle metadata (`LSUIElement`: no Dock or menu bar icon) |
 | `scripts/bundle.sh` | Build → `.app` → ad-hoc sign → verify |
+| `scripts/install.sh` | Bundle → copy to `/Applications` → launch (registers the login item) |
 | `docs/` | Plan, verification checklist, screenshots |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/VERIFY.md](docs/VERIFY.md).

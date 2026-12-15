@@ -9,6 +9,9 @@
 - `Wallwake --status` prints power, awake status, and holders.
 - Dock-side pills: a status pill (dot, label, icons of apps holding the Mac awake) left of the Dock, and a power pill (adapter W, battery %) right of it. Both are click-through and follow screen and Dock changes.
 - `Wallwake --render-pills <dir>` renders the pills to PNG for docs.
+- Menu bar icon with on/off, keep-display-awake and open-at-login toggles, plus Quit. Choices persist; the icon can be hidden with `defaults write dev.wallwake.Wallwake showMenuBarIcon -bool false`.
+- Launch at login (`SMAppService`), registered automatically on first launch.
+- `scripts/install.sh` installs to `/Applications`.
 - SwiftPM scaffold: `WallwakeCore` library, `Wallwake` app, Swift Testing suite.
 - `AwakePolicy`: holds the Mac awake only when enabled and on AC power.
 - `scripts/bundle.sh` to build an ad-hoc signed `Wallwake.app`.

@@ -10,9 +10,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let scanner = AssertionScanner()
     private let overlay = OverlayController()
     private var policy = AwakePolicy()
+    private var statusItem: StatusItemController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         log.notice("Wallwake \(WallwakeInfo.version, privacy: .public) started")
+        PolicyStore.registerDefaults()
+        policy = PolicyStore.load()
+        LoginItem.setUpOnFirstLaunch()
+        if PolicyStore.showMenuBarIcon {
+            let controller = StatusItemController(policy: policy)
+            controller.onPolicyChange = { [weak self] newPolicy in
+                self?.policy = newPolicy
+                PolicyStore.save(newPolicy)
+                self?.reevaluate()
+            }
+            controller.install()
+            statusItem = controller
+        }
         power.onChange = { [weak self] reading in
             self?.log.notice("Power changed: AC=\(reading.onACPower)")
             self?.reevaluate()
@@ -45,5 +59,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func refreshOverlay() {
         overlay.model.update(power: power.reading, holding: engine.holding, snapshot: scanner.snapshot)
         overlay.contentChanged()
+        statusItem?.refresh(onACPower: power.reading.onACPower, holding: engine.holding)
     }
 }

@@ -56,6 +56,23 @@ Status: **approved 2026-12-15.** M0 done; M1 done except the 10-min idle test; M
 | B | Plug + open eye | "plugged in, watching" (closest to the camera/mic indicator idea) |
 | C | Bolt in a ring | "power held on" (simplest at 16 px) |
 
+### 2.3a Stats modules (decided 2026-12-15)
+Stats.app keeps only network ↑↓ in the menu bar. Wallwake's right pill takes over CPU, GPU, RAM and temp.
+
+- **Modules:** Power (W, battery %), CPU %, GPU %, RAM, SoC temp, and Network ↑↓ (off by default).
+- **Per module:** **on/off**, **row** (top or bottom), and **order** within the row, all set independently.
+- **Default layout:** top row has Power; bottom row has CPU · GPU · RAM · Temp.
+- **Responsive:** the pill reflows to the width it's given (see 2.3b). When space runs short it switches to compact labels (`C 12%` instead of `CPU 12%`), then drops modules from the end of each row. A "+n" hint shows when modules are hidden. It never overlaps the Dock. Resizes and reflows animate (about 0.2 s ease) so the pill glides to its new shape instead of jumping. Readings use fixed-width digits so the pill doesn't jitter as numbers change.
+- **Pure logic** lives in `WallwakeCore` (`ModuleConfig`, `ModuleLayout.fit(width:)`) with tests. Settings UI arrives in M4. Until then the layout is read from `defaults` (`defaults write dev.wallwake.Wallwake modules …`).
+
+### 2.3b Dock-anchored pills (fixes overlap when the Dock grows)
+The Dock widens as apps launch and shrinks as they quit, so pills in fixed corners can end up under it.
+
+- Read the Dock's live frame (Accessibility API: Dock process → `AXList` position and size). Re-read on app launch and quit (`NSWorkspace` notifications) and on a 2 s timer.
+- Anchor each pill to the Dock's edge with an 8 pt gap. Left pill: right edge at `dock.minX − 8`. Right pill: left edge at `dock.maxX + 8`. Pills hug the Dock like a companion strip.
+- Available width per side = distance from the screen edge to the Dock, minus margins. That width goes into the module reflow above. Below a minimum, the status pill collapses to dot + icons, and then to the dot only.
+- **Without Accessibility permission:** fall back to the corner placement used today. The README explains the one-time permission prompt.
+
 ### 2.4 Out of scope for v1
 - **Lid-closed (clamshell) sleep without an external display.** Assertions can't stop it. It needs `pmset disablesleep 1` (root) and a privileged helper. This is a v2 candidate, documented in the README.
 - Dock on the left or right side. v1 falls back to the bottom corners of the screen.
@@ -143,7 +160,8 @@ wallwake/
 | M0 ✅ | Repo scaffold, SwiftPM, CI, MIT license | `swift test` passes locally (4/4); `.app` bundles, signs and launches; arm64 + universal. CI not yet run (no remote) |
 | M1 🟡 | PowerMonitor + AwakeEngine + AssertionScanner + `--status` | ✅ battery: app holds nothing; ✅ the same IOKit calls appear in `pmset` and in `--status`, and release cleanly; ✅ 12/12 tests; ✅ AC (2026-12-15): the app holds display + system, as shown in `pmset` and `--status`. ⏳ Still to check: no lock after 10 min idle on AC. Note: `dasd` (an Apple daemon) shows as a holder, so consider hiding it in M2 |
 | M2 🟡 | Overlay pills in the Dock gaps (no stats yet) | ✅ both pills are on screen at window layer 21 (Dock is 20), left at x=12 and right at the right edge, centered in the 90 pt Dock strip; ✅ click-through; ✅ renders checked as PNG (`--render-pills`). Right pill shows power (W, battery %) until M3. ⏳ To check by eye: Space switches and fullscreen. Moved to M4: ⌥ makes pills clickable (nothing to click until Settings exists) |
-| M3 | Metrics readers + right pill | Values match Stats.app within ±5% over 1 min; Wallwake itself uses <1% CPU |
+| M2.1 | Dock-anchored pills (§2.3b) | Pills follow the Dock edge within 2 s when apps launch or quit, never overlap it, and collapse when space is tight; corner fallback works without permission |
+| M3 | Metrics readers + configurable two-row modules (§2.3a) | Values match Stats.app within ±5% over 1 min; Wallwake itself uses <1% CPU |
 | M4 | Settings, hotkey, login item, icon | Fresh install → onboarding → reboot → app auto-starts |
 | M5 | README, screenshots, GIF, v0.1.0 release | Someone can install from the Release zip by following only the README |
 

@@ -5,6 +5,7 @@ if CommandLine.arguments.contains("--status") {
     let reading = PowerMonitor.read()
     let snapshot = AssertionSnapshot(records: AssertionScanner.readRecords())
     print(StatusReport.text(onACPower: reading.onACPower, adapterWatts: reading.adapterWatts, snapshot: snapshot))
+    print("Login:   \(LoginItem.statusText)")
     exit(0)
 }
 
