@@ -1,0 +1,43 @@
+# Verification checklist (v0.0.1, M0–M2)
+
+Run these on a Mac after cloning. Tick each box. Anything that fails goes in an issue with the step number, plus the output of `pmset -g assertions`.
+
+## Setup
+
+```bash
+git clone https://github.com/askakhil/wallwake.git
+cd wallwake
+```
+
+## A. Build and tests
+
+- [ ] **A1.** `swift test` reports **17 tests in 4 suites passed**.
+- [ ] **A2.** `scripts/bundle.sh` ends with `Done: build/Wallwake.app`, and `archs: arm64`.
+- [ ] **A3.** The repo's **Actions** tab shows a green CI run on `main`.
+
+## B. Keep-awake (plug in first)
+
+- [ ] **B1.** `open build/Wallwake.app` starts it with no Dock icon and no menu bar item.
+- [ ] **B2.** `pmset -g assertions | grep Wallwake` shows **two** lines: `PreventUserIdleSystemSleep` and `PreventUserIdleDisplaySleep`.
+- [ ] **B3.** `build/Wallwake.app/Contents/MacOS/Wallwake --status` says `Power: AC` and `● display awake`, and lists `Wallwake … display+system`.
+- [ ] **B4.** **Unplug.** Within ~2 s, B2's command shows **nothing**, and `--status` says `Power: Battery`.
+- [ ] **B5.** **Plug back in.** The two lines from B2 come back.
+- [ ] **B6.** On AC, leave the Mac idle for **longer than your display-sleep time** (System Settings → Lock Screen; default 2–10 min). The screen stays on and doesn't lock.
+
+## C. Pills
+
+- [ ] **C1.** A pill sits in the **bottom-left**, centered in the Dock's height, with a green dot, "Awake" and "Wallwake · on power".
+- [ ] **C2.** A pill sits in the **bottom-right** with ⚡, adapter watts and battery %.
+- [ ] **C3.** Neither pill overlaps a Dock icon.
+- [ ] **C4.** The left pill shows icons of other apps keeping the Mac awake (for example Claude or Muse), matching the `--status` list.
+- [ ] **C5.** Start a YouTube video in Chrome. Within ~2 s Chrome's icon appears **with a small green dot**. Pause it and close the tab, and it disappears.
+- [ ] **C6.** **Unplug.** The dot turns 🟠 (if another app still holds the Mac awake) or ⚪, the subtitle says "On battery · Wallwake off", and the right pill shows a battery icon.
+- [ ] **C7.** Clicking a pill clicks **through** it to whatever is behind.
+- [ ] **C8.** Switch to another Space (Ctrl →). The pills are still there.
+- [ ] **C9.** Make an app full-screen. The pills stay visible over it.
+- [ ] **C10.** Change the Dock size (System Settings → Desktop & Dock). Within ~2 s the pills re-center in the new Dock height.
+- [ ] **C11.** Turn on Dock auto-hide. The pills move to 12 pt above the bottom edge.
+
+## D. Quit
+
+- [ ] **D1.** `pkill -f Wallwake.app/Contents/MacOS/Wallwake` makes the pills disappear, and B2's command shows nothing.
