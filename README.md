@@ -50,7 +50,7 @@ Wallwake fixes both:
 | 🔌 **Awake on power only** | Holds display and system sleep off on AC; releases within a second of unplugging |
 | 🧹 **Nothing to undo** | No `sudo`, no `pmset` changes; quitting or crashing releases everything |
 | 👀 **Who's holding it** | Shows the icon of every app keeping the Mac awake; a green corner dot means it keeps the display on |
-| 🧭 **Dock-hugging pills** | Sit right against the Dock's edges and glide along as it grows or shrinks; show on every Space and over fullscreen apps; click-through |
+| 🧭 **Dock-hugging pills** | Sit right against the Dock's edges at the Dock's exact height, tucked below its icons, and glide along as it grows, shrinks or is resized; show on every Space and over fullscreen apps; click-through |
 | 📊 **Live stats** | Power draw, battery, download/upload speed, CPU, GPU, RAM, SoC temperature. Updated every second; each can be turned on or off, put in the top or bottom row, and reordered |
 | 📐 **Responsive** | When the gap beside the Dock shrinks, labels shorten, then stats drop off with a "+n", then the status pill collapses to icons and finally to its dot |
 | 🖥️ **CLI status** | `Wallwake --status` prints the same information in Terminal |
@@ -79,6 +79,16 @@ Only the stats you turn on are sampled, and sampling pauses while the displays s
 
 As the gap gets tighter the pill adapts:
 
+At the Dock's height (here 66 pt), both pills look like this:
+
+<p>
+  <img src="docs/screenshots/pill-status-dock-height.png" alt="Status pill at Dock height" height="94">
+  &nbsp;
+  <img src="docs/screenshots/pill-stats-dock-height.png" alt="Stats pill at Dock height" height="94">
+</p>
+
+Narrower gaps:
+
 <p>
   <img src="docs/screenshots/pill-stats-compact.png" alt="Compact stats pill without text labels" height="74">
   &nbsp;
@@ -103,7 +113,9 @@ scripts/install.sh
 
 On first launch, macOS also asks to give Wallwake **Accessibility** access. That's only used to read where the Dock is, so the pills can hug its edges. Without it, the pills sit in the screen corners instead. You can grant it later from the menu: **Follow the Dock's edges…**.
 
-> `bundle.sh` signs with your Apple Development or Developer ID certificate if you have one, so the Accessibility permission survives rebuilds. Without one, builds are ad-hoc signed, and after each rebuild you may need to turn Wallwake's switch off and on in System Settings → Privacy & Security → Accessibility.
+> On newer macOS versions this list is called **Privacy & Security → Device Control and Data Access** instead of Accessibility. If you can't see the System Settings window, it may have opened on another display.
+
+> `bundle.sh` signs with your Apple Development or Developer ID certificate if you have one, so the Accessibility permission survives rebuilds. Without one, builds are ad-hoc signed, and after each rebuild you may need to turn Wallwake's switch off and on in System Settings → Privacy & Security → Accessibility (or Device Control and Data Access).
 
 `scripts/bundle.sh --universal` builds for both Apple Silicon and Intel.
 
