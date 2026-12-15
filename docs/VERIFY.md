@@ -11,13 +11,13 @@ cd wallwake
 
 ## A. Build and tests
 
-- [ ] **A1.** `swift test` reports **17 tests in 4 suites passed**.
+- [ ] **A1.** `swift test` reports **21 tests in 5 suites passed**.
 - [ ] **A2.** `scripts/bundle.sh` ends with `Done: build/Wallwake.app`, and `archs: arm64`.
 - [ ] **A3.** The repo's **Actions** tab shows a green CI run on `main`.
 
 ## B. Keep-awake (plug in first)
 
-- [ ] **B1.** `open build/Wallwake.app` starts it with no Dock icon and no menu bar item.
+- [ ] **B1.** `open build/Wallwake.app` starts it with no Dock icon (only the menu bar icon and the pills).
 - [ ] **B2.** `pmset -g assertions | grep Wallwake` shows **two** lines: `PreventUserIdleSystemSleep` and `PreventUserIdleDisplaySleep`.
 - [ ] **B3.** `build/Wallwake.app/Contents/MacOS/Wallwake --status` says `Power: AC` and `● display awake`, and lists `Wallwake … display+system`.
 - [ ] **B4.** **Unplug.** Within ~2 s, B2's command shows **nothing**, and `--status` says `Power: Battery`.
@@ -40,9 +40,10 @@ cd wallwake
 
 ## E. Menu bar and login (run `scripts/install.sh` first)
 
-- [ ] **E1.** A ⚡-in-a-circle icon appears in the menu bar. Its menu shows the current state, three toggles, and Quit.
-- [ ] **E2.** Untick **Keep awake on power**. The icon turns slashed, and `pmset -g assertions | grep -c Wallwake` prints 0. Tick it again and it prints 2.
-- [ ] **E3.** Untick **Keep display awake**. Only `PreventUserIdleSystemSleep` remains, and the pill turns 🟠 unless another app holds the display.
+- [ ] **E1.** A ⚡-in-a-circle icon appears in the menu bar. Its menu shows a status line, "When plugged in:" with three modes (one selected), Start at login, and Quit.
+- [ ] **E2.** Pick **Off: normal sleep**. The icon turns slashed, and `pmset -g assertions | grep -c "Wallwake is keeping"` prints 0.
+- [ ] **E3.** Pick **Keep Mac on, let screen sleep & lock**. The same command prints 1 (only `PreventUserIdleSystemSleep`). The status line and pill turn 🟠 unless another app holds the display.
+- [ ] **E3b.** Pick **Keep Mac and screen on**. It prints 2, and the status line reads "● Awake: screen won't sleep or lock".
 - [ ] **E4.** `/Applications/Wallwake.app/Contents/MacOS/Wallwake --status` shows `Login: on (starts at login)`, and Wallwake is listed in System Settings → General → Login Items.
 - [ ] **E5.** Quit from the menu, then restart the Mac. Wallwake is running again after login, with the same toggle choices.
 

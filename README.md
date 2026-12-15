@@ -82,14 +82,27 @@ Once it's running, the pills appear in the bottom corners beside the Dock. Wallw
 
 **Menu bar icon (⚡ in a circle)**
 
-| Item | Does |
-|---|---|
-| Keep awake on power | Master on/off switch |
-| Keep display awake (no lock) | Off means only the Mac stays awake, so the screen may lock |
-| Open at login | Start Wallwake after every restart |
-| Quit Wallwake | Stops it and releases everything; it comes back at next login if that's on |
+```
+ ● Awake: screen won't sleep or lock
+ ─────────────────────────────────────
+ When plugged in:
+   ◉ Keep Mac and screen on (no auto-lock)
+   ○ Keep Mac on, let screen sleep & lock
+   ○ Off: normal sleep
+ ─────────────────────────────────────
+ ✓ Start at login
+   Quit Wallwake
+```
 
-The icon is filled while Wallwake is holding the Mac awake, and slashed when switched off. Your choices persist across restarts.
+The top line uses the same wording as the pill. Pick one mode:
+
+| Mode | Mac sleeps? | Screen sleeps and locks? |
+|---|---|---|
+| Keep Mac and screen on (no auto-lock) | No | No |
+| Keep Mac on, let screen sleep & lock | No | Yes |
+| Off: normal sleep | Your macOS settings | Your macOS settings |
+
+Modes apply only while plugged in. On battery, Wallwake always lets your Mac sleep. The icon is filled while Wallwake holds the Mac awake, and slashed when the mode is Off. Your choice persists across restarts. **Start at login** brings Wallwake back after every restart, and **Quit** releases everything.
 
 To keep the menu bar clean, hide the icon (the pills keep working), then relaunch Wallwake:
 

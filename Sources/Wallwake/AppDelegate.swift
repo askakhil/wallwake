@@ -59,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func refreshOverlay() {
         overlay.model.update(power: power.reading, holding: engine.holding, snapshot: scanner.snapshot)
         overlay.contentChanged()
-        statusItem?.refresh(onACPower: power.reading.onACPower, holding: engine.holding)
+        statusItem?.refresh(
+            onACPower: power.reading.onACPower,
+            holding: engine.holding,
+            status: scanner.snapshot.status(wallwake: engine.holding)
+        )
     }
 }
