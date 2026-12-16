@@ -74,3 +74,4 @@ cd wallwake
 - [ ] **G5.** Unplug the charger. `pmset -g | grep SleepDisabled` goes back to `0` within a few seconds, and the menu item stays ticked but inactive until you plug in again.
 - [ ] **G6.** Plug in again: it returns to `1`. Quit Wallwake: it goes to `0`.
 - [ ] **G7.** `scripts/setup-lid-mode.sh --remove` deletes the rule and sets it to `0`.
+- [ ] **G8.** While it's on (G3), the left pill has an amber laptop badge, amber glow and "LID-CLOSED MODE ON", and the menu bar icon is a laptop. Turn it off or unplug: both go back to normal.

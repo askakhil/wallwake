@@ -94,6 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshOverlay() {
+        overlay.state.lidClosedActive = lid.applied
+        statusItem?.lidActive = lid.applied
         overlay.state.update(power: power.reading, holding: engine.holding, snapshot: scanner.snapshot, mode: AwakeMode(policy: policy))
         overlay.render()
         statusItem?.refresh(

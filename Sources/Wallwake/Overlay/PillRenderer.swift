@@ -29,6 +29,10 @@ enum PillRenderer {
         try write(StatsPill(values: state.metrics, rows: rows, compact: true), to: outputDirectory, "pill-stats-compact.png")
         try write(StatsPill(values: state.metrics, rows: rows.droppingOne().droppingOne(), compact: true, hidden: 2), to: outputDirectory, "pill-stats-tight.png")
         try write(StatusPill(state: state, height: 66), to: outputDirectory, "pill-status-dock-height.png")
+        var lidState = state
+        lidState.lidClosedActive = true
+        try write(StatusPill(state: lidState, height: 66), to: outputDirectory, "pill-status-lid.png")
+        try write(StatusPill(state: lidState, variant: .iconsOnly, height: 66), to: outputDirectory, "pill-status-lid-icons.png")
         try write(StatsPill(values: state.metrics, rows: rows, height: 66), to: outputDirectory, "pill-stats-dock-height.png")
     }
 

@@ -8,6 +8,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// Returns false when the one-time sudo rule is not installed.
     var onLidModeChange: ((Bool) -> Bool)?
     var lidModeEnabled = false
+    var lidActive = false
     private(set) var policy: AwakePolicy
     private(set) var modules: ModuleConfig
     private var item: NSStatusItem?
@@ -72,7 +73,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func refresh(onACPower: Bool, holding: AwakeDecision, status: AwakeStatus) {
         let mode = AwakeMode(policy: policy)
         let active = holding.holdSystemAwake || holding.holdDisplayAwake
-        let symbol = mode == .off ? "bolt.slash.circle" : (active ? "bolt.circle.fill" : "bolt.circle")
+        let symbol = lidActive ? "laptopcomputer" : (mode == .off ? "bolt.slash.circle" : (active ? "bolt.circle.fill" : "bolt.circle"))
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Wallwake")
         image?.isTemplate = true
         item?.button?.image = image

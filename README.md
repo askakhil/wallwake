@@ -163,7 +163,15 @@ scripts/setup-lid-mode.sh
 
 It asks for your password once, shows the rule, validates it with `visudo`, and installs `/etc/sudoers.d/wallwake`. The rule lets your user run exactly two commands as root, `pmset -a disablesleep 1` and `pmset -a disablesleep 0`, and nothing else. Remove it with `scripts/setup-lid-mode.sh --remove`.
 
-Then turn on **Keep awake with lid closed** in the menu. It is off by default and only active while plugged in. Wallwake turns the flag off again when you unplug, quit, or turn the switch off, and clears a stale flag on the next launch if it crashed. A closed MacBook in a bag can overheat, so leave this off unless you mean it. On battery, Wallwake always lets your Mac sleep. The icon is filled while Wallwake holds the Mac awake, and slashed when the mode is Off. Your choice persists across restarts. **Start at login** brings Wallwake back after every restart, and **Quit** releases everything.
+Then turn on **Keep awake with lid closed** in the menu. It is off by default and only active while plugged in. Wallwake turns the flag off again when you unplug, quit, or turn the switch off, and clears a stale flag on the next launch if it crashed. While it is active the left pill gets a bright amber laptop badge, an amber outline and "LID-CLOSED MODE ON", and the menu bar icon turns into a laptop, so you can't miss it:
+
+<p>
+  <img src="docs/screenshots/pill-status-lid.png" alt="Status pill with amber laptop badge and LID-CLOSED MODE ON" height="94">
+  &nbsp;
+  <img src="docs/screenshots/pill-status-lid-icons.png" alt="Collapsed status pill with amber laptop badge" height="94">
+</p>
+
+A closed MacBook in a bag can overheat, so leave this off unless you mean it. On battery, Wallwake always lets your Mac sleep. The icon is filled while Wallwake holds the Mac awake, and slashed when the mode is Off. Your choice persists across restarts. **Start at login** brings Wallwake back after every restart, and **Quit** releases everything.
 
 To keep the menu bar clean, hide the icon (the pills keep working), then relaunch Wallwake:
 

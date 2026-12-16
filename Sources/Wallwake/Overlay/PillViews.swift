@@ -14,6 +14,7 @@ struct StatusPill: View {
 
     var body: some View {
         HStack(spacing: 10) {
+            if state.lidClosedActive { LidChip() }
             Circle()
                 .fill(tint)
                 .frame(width: 9, height: 9)
@@ -22,7 +23,8 @@ struct StatusPill: View {
             if variant == .full {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.system(size: 12, weight: .semibold))
-                    Text(subtitle).font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text(subtitle).font(.system(size: 10, weight: state.lidClosedActive ? .bold : .regular))
+                        .foregroundStyle(state.lidClosedActive ? Color.orange : Color.secondary)
                 }
             }
 
@@ -50,7 +52,7 @@ struct StatusPill: View {
                 }
             }
         }
-        .modifier(PillChrome(height: height))
+        .modifier(PillChrome(height: height, accent: state.lidClosedActive ? .orange : nil))
     }
 
     private var tint: Color {
@@ -70,9 +72,22 @@ struct StatusPill: View {
     }
 
     private var subtitle: String {
+        if state.lidClosedActive { return "LID-CLOSED MODE ON" }
         if state.wallwakeHolding { return "Wallwake · on power" }
         if state.mode == .off { return "Wallwake off" }
         return state.metrics.onACPower ? "Plugged in · Wallwake idle" : "On battery · normal sleep"
+    }
+}
+
+/// Bright amber laptop badge, shown while lid-closed mode is actually holding the Mac awake.
+struct LidChip: View {
+    var body: some View {
+        Image(systemName: "laptopcomputer")
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(.black)
+            .frame(width: 32, height: 26)
+            .background(Color.orange, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .shadow(color: .orange.opacity(0.9), radius: 6)
     }
 }
 
@@ -179,6 +194,7 @@ private struct ModuleView: View {
 /// Dock-like corner radius, with its content centered vertically.
 struct PillChrome: ViewModifier {
     var height: CGFloat?
+    var accent: Color? = nil
 
     private var radius: CGFloat {
         guard let height else { return 12 }
@@ -194,7 +210,8 @@ struct PillChrome: ViewModifier {
         return sized
             .background(VisualEffectBackground())
             .clipShape(shape)
-            .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 1))
+            .overlay(shape.strokeBorder(accent ?? .white.opacity(0.12), lineWidth: accent == nil ? 1 : 2))
+            .shadow(color: accent?.opacity(0.7) ?? .clear, radius: accent == nil ? 0 : 8)
             .environment(\.colorScheme, .dark)
             .fixedSize()
     }
