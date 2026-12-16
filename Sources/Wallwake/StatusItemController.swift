@@ -202,6 +202,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         alert.runModal()
     }
 
+    func showLidError(_ message: String) {
+        let alert = NSAlert()
+        alert.messageText = "Lid-closed mode could not turn on"
+        alert.informativeText = "macOS refused the sleep override, so Wallwake switched it back off.\n\n\(message)"
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+
     @objc private func toggleLogin() {
         LoginItem.set(enabled: !LoginItem.isEnabled)
         loginItem.state = LoginItem.isEnabled ? .on : .off

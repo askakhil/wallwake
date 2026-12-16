@@ -89,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             lidPolicy = LidModePolicy(enabled: false)
             PolicyStore.lidMode = lidPolicy
             statusItem?.lidModeEnabled = false
+            statusItem?.showLidError(lid.lastError)
         }
         refreshOverlay()
     }

@@ -8,6 +8,7 @@ import WallwakeCore
 final class LidModeController {
     private let log = Logger(subsystem: WallwakeInfo.bundleIdentifier, category: "lidmode")
     private(set) var applied = false
+    private(set) var lastError = ""
 
     nonisolated static func run(_ launchPath: String, _ arguments: [String]) -> (status: Int32, output: String) {
         let process = Process()
@@ -42,7 +43,8 @@ final class LidModeController {
             log.notice("Lid-closed mode \(disabled ? "on" : "off", privacy: .public)")
             return true
         }
-        log.error("pmset via sudo failed (\(result.status))")
+        lastError = "sudo exited \(result.status): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))"
+        log.error("pmset via sudo failed: \(self.lastError, privacy: .public)")
         return false
     }
 
