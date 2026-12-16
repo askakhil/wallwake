@@ -53,6 +53,7 @@ Wallwake fixes both:
 | 🧭 **Dock-hugging pills** | Sit right against the Dock's edges at the Dock's exact height, tucked below its icons, and glide along as it grows, shrinks or is resized; show on every Space and over fullscreen apps; click-through |
 | 📊 **Live stats** | Power draw, battery, download/upload speed, CPU, GPU, RAM, SoC temperature. Updated every second; each can be turned on or off, put in the top or bottom row, and reordered |
 | 📐 **Responsive** | When the gap beside the Dock shrinks, labels shorten, then stats drop off with a "+n", then the status pill collapses to icons and finally to its dot |
+| 🔒 **Lid-closed mode** | Optional. Keeps the Mac awake with the lid shut and no external display, only while plugged in; resets itself on unplug, quit or relaunch |
 | 🖥️ **CLI status** | `Wallwake --status` prints the same information in Terminal |
 
 ### Status dot
@@ -150,7 +151,19 @@ The top line uses the same wording as the pill. Pick one mode:
 
 **Stats beside the Dock** opens a submenu with one entry per stat (✓ when shown). Each entry has **Show**, **Top row / Bottom row** and **Move left / Move right**, and there's a **Reset stats layout** at the end. Changes apply instantly and persist.
 
-Modes apply only while plugged in. On battery, Wallwake always lets your Mac sleep. The icon is filled while Wallwake holds the Mac awake, and slashed when the mode is Off. Your choice persists across restarts. **Start at login** brings Wallwake back after every restart, and **Quit** releases everything.
+Modes apply only while plugged in.
+
+### Lid-closed mode (clamshell without an external display)
+
+macOS sleeps a MacBook when you close the lid with no external display, whatever apps ask for. The only way around it is the system flag `pmset disablesleep`, which needs admin rights. Wallwake does it without a password prompt every time, using a narrow one-time rule:
+
+```bash
+scripts/setup-lid-mode.sh
+```
+
+It asks for your password once, shows the rule, validates it with `visudo`, and installs `/etc/sudoers.d/wallwake`. The rule lets your user run exactly two commands as root, `pmset -a disablesleep 1` and `pmset -a disablesleep 0`, and nothing else. Remove it with `scripts/setup-lid-mode.sh --remove`.
+
+Then turn on **Keep awake with lid closed** in the menu. It is off by default and only active while plugged in. Wallwake turns the flag off again when you unplug, quit, or turn the switch off, and clears a stale flag on the next launch if it crashed. A closed MacBook in a bag can overheat, so leave this off unless you mean it. On battery, Wallwake always lets your Mac sleep. The icon is filled while Wallwake holds the Mac awake, and slashed when the mode is Off. Your choice persists across restarts. **Start at login** brings Wallwake back after every restart, and **Quit** releases everything.
 
 To keep the menu bar clean, hide the icon (the pills keep working), then relaunch Wallwake:
 

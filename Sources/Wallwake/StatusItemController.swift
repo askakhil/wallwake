@@ -5,6 +5,9 @@ import WallwakeCore
 final class StatusItemController: NSObject, NSMenuDelegate {
     var onPolicyChange: ((AwakePolicy) -> Void)?
     var onModulesChange: ((ModuleConfig) -> Void)?
+    /// Returns false when the one-time sudo rule is not installed.
+    var onLidModeChange: ((Bool) -> Bool)?
+    var lidModeEnabled = false
     private(set) var policy: AwakePolicy
     private(set) var modules: ModuleConfig
     private var item: NSStatusItem?
@@ -12,6 +15,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var modeItems: [AwakeMode: NSMenuItem] = [:]
     private let statsMenu = NSMenu(title: "Stats")
     private let dockItem = NSMenuItem(title: "", action: #selector(enableDockTracking), keyEquivalent: "")
+    private let lidItem = NSMenuItem(title: "Keep awake with lid closed", action: #selector(toggleLidMode), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Start at login", action: #selector(toggleLogin), keyEquivalent: "")
 
     init(policy: AwakePolicy, modules: ModuleConfig) {
@@ -53,6 +57,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(dockItem)
         menu.addItem(.separator())
 
+        lidItem.target = self
+        menu.addItem(lidItem)
+        menu.addItem(.separator())
         loginItem.target = self
         menu.addItem(loginItem)
         menu.addItem(NSMenuItem(title: "Quit Wallwake", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -77,6 +84,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             menuItem.state = itemMode == mode ? .on : .off
         }
         loginItem.state = LoginItem.isEnabled ? .on : .off
+        lidItem.state = lidModeEnabled ? .on : .off
         let trusted = DockFrameReader.isTrusted
         dockItem.title = trusted ? "Following the Dock's edges" : "Follow the Dock's edges (needs Accessibility)…"
         dockItem.state = trusted ? .on : .off
@@ -171,6 +179,26 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         guard let raw = sender.representedObject as? String, let mode = AwakeMode(rawValue: raw) else { return }
         policy = mode.policy
         onPolicyChange?(policy)
+    }
+
+    @objc private func toggleLidMode() {
+        let wanted = !lidModeEnabled
+        if onLidModeChange?(wanted) == true {
+            lidModeEnabled = wanted
+            lidItem.state = wanted ? .on : .off
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "One-time setup needed"
+        alert.informativeText = """
+        Lid-closed mode needs a rule that lets Wallwake run exactly two commands (pmset disablesleep 1 and 0) without a password. Run this once in Terminal from the Wallwake folder:
+
+        scripts/setup-lid-mode.sh
+
+        It asks for your password once, shows the rule before installing it, and can be removed with --remove.
+        """
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
     }
 
     @objc private func toggleLogin() {

@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let scanner = AssertionScanner()
     private let overlay = OverlayController()
     private let sampler = MetricsSampler()
+    private let lid = LidModeController()
+    private var lidPolicy = PolicyStore.lidMode
     private var policy = AwakePolicy()
     private var statusItem: StatusItemController?
 
@@ -27,6 +29,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 PolicyStore.save(newPolicy)
                 self?.reevaluate()
             }
+            controller.onLidModeChange = { [weak self] enabled in
+                guard let self else { return false }
+                if enabled, !LidModeController.isSetUp { return false }
+                self.lidPolicy = LidModePolicy(enabled: enabled)
+                PolicyStore.lidMode = self.lidPolicy
+                self.reevaluate()
+                return true
+            }
+            controller.lidModeEnabled = lidPolicy.enabled
             controller.onModulesChange = { [weak self] modules in
                 PolicyStore.saveModules(modules)
                 self?.applyModules(modules)
@@ -49,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.overlay.state.update(metrics: values)
             self?.overlay.render()
         }
+        lid.clearStaleFlag(keepIfWanted: lidPolicy.shouldDisableSleep(onACPower: power.reading.onACPower))
         power.start()
         scanner.start()
         overlay.start()
@@ -58,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         engine.apply(.release)
+        if lid.applied { lid.set(disabled: false) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -71,6 +84,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func reevaluate() {
         engine.apply(policy.decision(onACPower: power.reading.onACPower))
+        let wanted = lidPolicy.shouldDisableSleep(onACPower: power.reading.onACPower)
+        if lid.applied != wanted, !lid.set(disabled: wanted), wanted {
+            lidPolicy = LidModePolicy(enabled: false)
+            PolicyStore.lidMode = lidPolicy
+            statusItem?.lidModeEnabled = false
+        }
         refreshOverlay()
     }
 

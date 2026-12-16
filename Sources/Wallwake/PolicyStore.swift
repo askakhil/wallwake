@@ -25,6 +25,11 @@ enum PolicyStore {
         UserDefaults.standard.bool(forKey: showMenuBarIconKey)
     }
 
+    static var lidMode: LidModePolicy {
+        get { LidModePolicy(enabled: UserDefaults.standard.bool(forKey: "lidClosedMode")) }
+        set { UserDefaults.standard.set(newValue.enabled, forKey: "lidClosedMode") }
+    }
+
     private static let modulesKey = "modules"
 
     static func loadModules() -> ModuleConfig {
