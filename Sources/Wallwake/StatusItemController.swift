@@ -7,6 +7,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     var onModulesChange: ((ModuleConfig) -> Void)?
     /// Returns false when the one-time sudo rule is not installed.
     var onLidModeChange: ((Bool) -> Bool)?
+    var onLidLimitChange: ((TimeInterval) -> Void)?
+    var lidBatteryLimit: TimeInterval = 3600
     var lidModeEnabled = false
     var lidActive = false
     private(set) var policy: AwakePolicy
@@ -17,6 +19,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let statsMenu = NSMenu(title: "Stats")
     private let dockItem = NSMenuItem(title: "", action: #selector(enableDockTracking), keyEquivalent: "")
     private let lidItem = NSMenuItem(title: "Keep awake with lid closed", action: #selector(toggleLidMode), keyEquivalent: "")
+    private let lidNoteItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let lidLimitMenu = NSMenu()
+    private static let lidLimits: [(String, TimeInterval)] = [("30 minutes", 1800), ("1 hour", 3600), ("2 hours", 7200), ("4 hours", 14400), ("No limit", .infinity)]
     private let loginItem = NSMenuItem(title: "Start at login", action: #selector(toggleLogin), keyEquivalent: "")
 
     init(policy: AwakePolicy, modules: ModuleConfig) {
@@ -60,6 +65,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         lidItem.target = self
         menu.addItem(lidItem)
+        lidNoteItem.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
+        lidNoteItem.indentationLevel = 1
+        lidNoteItem.submenu = lidLimitMenu
+        for (title, value) in Self.lidLimits {
+            let option = NSMenuItem(title: title, action: #selector(pickLidLimit(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = value
+            lidLimitMenu.addItem(option)
+        }
+        menu.addItem(lidNoteItem)
         menu.addItem(.separator())
         loginItem.target = self
         menu.addItem(loginItem)
@@ -86,6 +101,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         loginItem.state = LoginItem.isEnabled ? .on : .off
         lidItem.state = lidModeEnabled ? .on : .off
+        refreshLidLimit()
         let trusted = DockFrameReader.isTrusted
         dockItem.title = trusted ? "Following the Dock's edges" : "Follow the Dock's edges (needs Accessibility)…"
         dockItem.state = trusted ? .on : .off
@@ -200,6 +216,23 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         """
         alert.addButton(withTitle: "OK")
         alert.runModal()
+    }
+
+    private func refreshLidLimit() {
+        let name = Self.lidLimits.first { $0.1 == lidBatteryLimit }?.0.lowercased() ?? "1 hour"
+        lidNoteItem.title = lidBatteryLimit.isFinite
+            ? "On battery: stops after \(name) with no input"
+            : "On battery: no time limit"
+        for option in lidLimitMenu.items {
+            option.state = (option.representedObject as? TimeInterval) == lidBatteryLimit ? .on : .off
+        }
+    }
+
+    @objc private func pickLidLimit(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? TimeInterval else { return }
+        lidBatteryLimit = value
+        refreshLidLimit()
+        onLidLimitChange?(value)
     }
 
     func showLidError(_ message: String) {

@@ -26,8 +26,24 @@ enum PolicyStore {
     }
 
     static var lidMode: LidModePolicy {
-        get { LidModePolicy(enabled: UserDefaults.standard.bool(forKey: "lidClosedMode")) }
-        set { UserDefaults.standard.set(newValue.enabled, forKey: "lidClosedMode") }
+        get {
+            LidModePolicy(
+                enabled: UserDefaults.standard.bool(forKey: "lidClosedMode"),
+                allowOnBattery: true,
+                batteryLimit: Self.lidBatteryLimit
+            )
+        }
+        set {
+            UserDefaults.standard.set(newValue.enabled, forKey: "lidClosedMode")
+        }
+    }
+
+    static var lidBatteryLimit: TimeInterval {
+        get {
+            guard let v = UserDefaults.standard.object(forKey: "lidBatteryLimit") as? Double else { return LidModePolicy.defaultBatteryLimit }
+            return v <= 0 ? .infinity : v
+        }
+        set { UserDefaults.standard.set(newValue.isFinite ? newValue : 0, forKey: "lidBatteryLimit") }
     }
 
     private static let modulesKey = "modules"

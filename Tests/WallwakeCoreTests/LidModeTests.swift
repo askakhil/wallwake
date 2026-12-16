@@ -11,6 +11,18 @@ struct LidModeTests {
         #expect(!LidModePolicy().shouldDisableSleep(onACPower: true))
     }
 
+    @Test("On battery needs the opt-in and stops after the limit")
+    func battery() {
+        let off = LidModePolicy(enabled: true)
+        #expect(!off.shouldDisableSleep(onACPower: false))
+        let on = LidModePolicy(enabled: true, allowOnBattery: true)
+        #expect(on.shouldDisableSleep(onACPower: false, batteryElapsed: 0))
+        #expect(on.shouldDisableSleep(onACPower: false, batteryElapsed: 3599))
+        #expect(!on.shouldDisableSleep(onACPower: false, batteryElapsed: 3600))
+        #expect(on.shouldDisableSleep(onACPower: true, batteryElapsed: 99999))
+        #expect(!LidModePolicy(enabled: false, allowOnBattery: true).shouldDisableSleep(onACPower: false))
+    }
+
     @Test("Sudoers rule allows exactly the two pmset commands")
     func sudoers() {
         let rule = LidModeSetup.sudoersRule(user: "sam")

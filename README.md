@@ -53,7 +53,7 @@ Wallwake fixes both:
 | 🧭 **Dock-hugging pills** | Sit right against the Dock's edges at the Dock's exact height, tucked below its icons, and glide along as it grows, shrinks or is resized; show on every Space and over fullscreen apps; click-through |
 | 📊 **Live stats** | Power draw, battery, download/upload speed, CPU, GPU, RAM, SoC temperature. Updated every second; each can be turned on or off, put in the top or bottom row, and reordered |
 | 📐 **Responsive** | When the gap beside the Dock shrinks, labels shorten, then stats drop off with a "+n", then the status pill collapses to icons and finally to its dot |
-| 🔒 **Lid-closed mode** | Optional. Keeps the Mac awake with the lid shut and no external display, only while plugged in; resets itself on unplug, quit or relaunch |
+| 🔒 **Lid-closed mode** | Optional. Keeps the Mac awake with the lid shut and no external display; plugged in by default, also on battery (stops after 1 hour with no input); resets on quit or relaunch |
 | 🖥️ **CLI status** | `Wallwake --status` prints the same information in Terminal |
 
 ### Status dot
@@ -163,7 +163,9 @@ scripts/setup-lid-mode.sh
 
 It asks for your password once, shows the rule, validates it with `visudo`, and installs `/etc/sudoers.d/wallwake`. The rule lets your user run exactly two commands as root, `pmset -a disablesleep 1` and `pmset -a disablesleep 0`, and nothing else. Remove it with `scripts/setup-lid-mode.sh --remove`.
 
-Then turn on **Keep awake with lid closed** in the menu. It is off by default and only active while plugged in. Wallwake turns the flag off again when you unplug, quit, or turn the switch off, and clears a stale flag on the next launch if it crashed. While it is active the left pill gets a bright amber laptop badge, an amber outline and "LID-CLOSED MODE ON", and the menu bar icon turns into a laptop, so you can't miss it:
+Then turn on **Keep awake with lid closed** in the menu. It is off by default and only active while plugged in. Wallwake turns the flag off again when you unplug, quit, or turn the switch off, and clears a stale flag on the next launch if it crashed. While it is active the left pill gets a bright amber laptop badge, an amber outline and "LID-CLOSED MODE ON", and the menu bar icon turns into a laptop, so you can't miss it.
+
+On battery it keeps the Mac awake with the lid shut until there has been no keyboard or mouse input for an hour, then sleep returns to normal (the menu shows an info line; click it to pick 30 minutes, 1, 2 or 4 hours, or no limit). A closed Mac in a bag can run hot and drain the battery, hence the limit:
 
 <p>
   <img src="docs/screenshots/pill-status-lid.png" alt="Status pill with amber laptop badge and LID-CLOSED MODE ON" height="94">

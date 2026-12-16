@@ -11,7 +11,7 @@ cd wallwake
 
 ## A. Build and tests
 
-- [ ] **A1.** `swift test` reports **38 tests in 8 suites passed**.
+- [ ] **A1.** `swift test` reports **39 tests in 8 suites passed**.
 - [ ] **A2.** `scripts/bundle.sh` ends with `Done: build/Wallwake.app`, and `archs: arm64`.
 - [ ] **A3.** The repo's **Actions** tab shows a green CI run on `main`.
 
@@ -66,6 +66,8 @@ cd wallwake
 - [ ] **F11.** In Activity Monitor, Wallwake uses about 1% CPU or less.
 
 ## G. Lid-closed mode (plug in first)
+
+- [ ] **G9.** With lid-closed mode on, unplug: `pmset -g | grep SleepDisabled` stays 1 and the badge stays. Untick it: flag returns to 0.
 
 - [ ] **G1.** Before setup, menu → **Keep awake with lid closed** shows a "One-time setup needed" alert and stays off. (Developer-tested: the flag turns on, resets on quit, and a stale flag is cleared on launch.)
 - [ ] **G2.** Run `scripts/setup-lid-mode.sh`. It prints the rule, asks for your password once, and ends with `OK: installed`.

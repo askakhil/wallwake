@@ -1,17 +1,26 @@
 import Foundation
 
 /// Decides whether the system-wide "SleepDisabled" flag (`pmset disablesleep`) should be on.
-/// It is on only when the user asked for it AND the Mac is on AC power, so a closed MacBook
-/// that gets unplugged goes back to normal sleep.
+/// It is on only when the user asked for it. On AC it stays on; on battery it needs the
+/// separate opt-in and stops once the Mac has had no keyboard/mouse input for `batteryLimit` seconds.
 public struct LidModePolicy: Equatable, Sendable {
-    public var enabled: Bool
+    public static let defaultBatteryLimit: TimeInterval = 3600
 
-    public init(enabled: Bool = false) {
+    public var enabled: Bool
+    public var allowOnBattery: Bool
+    public var batteryLimit: TimeInterval
+
+    public init(enabled: Bool = false, allowOnBattery: Bool = false, batteryLimit: TimeInterval = LidModePolicy.defaultBatteryLimit) {
         self.enabled = enabled
+        self.allowOnBattery = allowOnBattery
+        self.batteryLimit = batteryLimit
     }
 
-    public func shouldDisableSleep(onACPower: Bool) -> Bool {
-        enabled && onACPower
+    /// `batteryElapsed` is seconds since the last keyboard/mouse input (only used on battery).
+    public func shouldDisableSleep(onACPower: Bool, batteryElapsed: TimeInterval = 0) -> Bool {
+        guard enabled else { return false }
+        if onACPower { return true }
+        return allowOnBattery && batteryElapsed < batteryLimit
     }
 }
 

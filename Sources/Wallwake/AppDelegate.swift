@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let sampler = MetricsSampler()
     private let lid = LidModeController()
     private var lidPolicy = PolicyStore.lidMode
+    private var batteryTimer: Timer?
     private var policy = AwakePolicy()
     private var statusItem: StatusItemController?
 
@@ -32,11 +33,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.onLidModeChange = { [weak self] enabled in
                 guard let self else { return false }
                 if enabled, !LidModeController.isSetUp { return false }
-                self.lidPolicy = LidModePolicy(enabled: enabled)
+                self.lidPolicy.enabled = enabled
                 PolicyStore.lidMode = self.lidPolicy
                 self.reevaluate()
                 return true
             }
+            controller.onLidLimitChange = { [weak self] limit in
+                guard let self else { return }
+                self.lidPolicy.batteryLimit = limit
+                PolicyStore.lidBatteryLimit = limit
+                self.reevaluate()
+            }
+            controller.lidBatteryLimit = lidPolicy.batteryLimit
             controller.lidModeEnabled = lidPolicy.enabled
             controller.onModulesChange = { [weak self] modules in
                 PolicyStore.saveModules(modules)
@@ -84,9 +92,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func reevaluate() {
         engine.apply(policy.decision(onACPower: power.reading.onACPower))
-        let wanted = lidPolicy.shouldDisableSleep(onACPower: power.reading.onACPower)
+        let onAC = power.reading.onACPower
+        let watchIdle = !onAC && lidPolicy.enabled && lidPolicy.allowOnBattery
+        if watchIdle, batteryTimer == nil {
+            batteryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.reevaluate() }
+            }
+        } else if !watchIdle {
+            batteryTimer?.invalidate()
+            batteryTimer = nil
+        }
+        let elapsed = watchIdle ? CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) : 0
+        let wanted = lidPolicy.shouldDisableSleep(onACPower: onAC, batteryElapsed: elapsed)
         if lid.applied != wanted, !lid.set(disabled: wanted), wanted {
-            lidPolicy = LidModePolicy(enabled: false)
+            lidPolicy.enabled = false
             PolicyStore.lidMode = lidPolicy
             statusItem?.lidModeEnabled = false
             statusItem?.showLidError(lid.lastError)
