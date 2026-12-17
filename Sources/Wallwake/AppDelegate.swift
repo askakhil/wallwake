@@ -44,6 +44,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 PolicyStore.lidBatteryLimit = limit
                 self.reevaluate()
             }
+            controller.onLidLockChange = { [weak self] allow in
+                guard let self else { return }
+                self.lidPolicy.allowLock = allow
+                PolicyStore.lidMode = self.lidPolicy
+                self.reevaluate()
+            }
+            controller.lidAllowLock = lidPolicy.allowLock
             controller.lidBatteryLimit = lidPolicy.batteryLimit
             controller.lidModeEnabled = lidPolicy.enabled
             controller.onModulesChange = { [weak self] modules in
@@ -109,13 +116,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusItem?.lidModeEnabled = false
             statusItem?.showLidError(lid.lastError)
         }
-        engine.apply(policy.decision(onACPower: onAC, lidModeActive: lid.applied))
+        engine.apply(policy.decision(onACPower: onAC, lidModeActive: lid.applied, lidAllowsLock: lidPolicy.allowLock))
+        statusItem?.lidRemaining = lidPolicy.remaining(onACPower: onAC, batteryElapsed: elapsed)
         refreshOverlay()
     }
 
     private func refreshOverlay() {
         overlay.state.lidClosedActive = lid.applied
         statusItem?.lidActive = lid.applied
+        statusItem?.batteryPercent = power.reading.batteryPercent
         overlay.state.update(power: power.reading, holding: engine.holding, snapshot: scanner.snapshot, mode: AwakeMode(policy: policy))
         overlay.render()
         statusItem?.refresh(

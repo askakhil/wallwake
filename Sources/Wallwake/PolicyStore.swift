@@ -30,11 +30,13 @@ enum PolicyStore {
             LidModePolicy(
                 enabled: UserDefaults.standard.bool(forKey: "lidClosedMode"),
                 allowOnBattery: true,
-                batteryLimit: Self.lidBatteryLimit
+                batteryLimit: Self.lidBatteryLimit,
+                allowLock: UserDefaults.standard.bool(forKey: "lidAllowLock")
             )
         }
         set {
             UserDefaults.standard.set(newValue.enabled, forKey: "lidClosedMode")
+            UserDefaults.standard.set(newValue.allowLock, forKey: "lidAllowLock")
         }
     }
 

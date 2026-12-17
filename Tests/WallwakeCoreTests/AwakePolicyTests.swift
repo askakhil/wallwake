@@ -30,6 +30,7 @@ struct AwakePolicyTests {
         let p = AwakePolicy()
         #expect(p.decision(onACPower: false, lidModeActive: true) == AwakeDecision(holdSystemAwake: true, holdDisplayAwake: true))
         #expect(p.decision(onACPower: false, lidModeActive: false) == .release)
-        #expect(AwakePolicy(enabled: true, keepDisplayAwake: false).decision(onACPower: false, lidModeActive: true) == AwakeDecision(holdSystemAwake: true, holdDisplayAwake: false))
+        #expect(p.decision(onACPower: false, lidModeActive: true, lidAllowsLock: true) == AwakeDecision(holdSystemAwake: true, holdDisplayAwake: false))
+        #expect(p.decision(onACPower: true, lidModeActive: true, lidAllowsLock: true) == AwakeDecision(holdSystemAwake: true, holdDisplayAwake: true))
     }
 }

@@ -34,6 +34,20 @@ enum PillRenderer {
         try write(StatusPill(state: lidState, height: 66), to: outputDirectory, "pill-status-lid.png")
         try write(StatusPill(state: lidState, variant: .iconsOnly, height: 66), to: outputDirectory, "pill-status-lid-icons.png")
         try write(StatsPill(values: state.metrics, rows: rows, height: 66), to: outputDirectory, "pill-stats-dock-height.png")
+        try MainActor.assumeIsolated {
+            try write(panel { $0.onACPower = true; $0.batteryPercent = 95 }, to: outputDirectory, "menu-laptop-open.png")
+            try write(panel { $0.batteryPercent = 64; $0.lidModeEnabled = true; $0.lidActive = true; $0.remaining = 2820 }, to: outputDirectory, "menu-laptop-closed-battery.png")
+            try write(panel { $0.batteryPercent = 18; $0.lidModeEnabled = true; $0.lidActive = true; $0.limit = .infinity; $0.allowLock = true }, to: outputDirectory, "menu-laptop-closed-nolimit.png")
+        }
+    }
+
+    @MainActor
+    private static func panel(_ configure: (LaptopPanelModel) -> Void) -> some View {
+        let model = LaptopPanelModel()
+        configure(model)
+        return LaptopPanelView(model: model)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.16)))
+            .environment(\.colorScheme, .dark)
     }
 
     private static func write<V: View>(_ view: V, to directory: URL, _ name: String) throws {

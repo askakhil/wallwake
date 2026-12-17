@@ -163,9 +163,19 @@ scripts/setup-lid-mode.sh
 
 It asks for your password once, shows the rule, validates it with `visudo`, and installs `/etc/sudoers.d/wallwake`. The rule lets your user run exactly two commands as root, `pmset -a disablesleep 1` and `pmset -a disablesleep 0`, and nothing else. Remove it with `scripts/setup-lid-mode.sh --remove`.
 
-Then turn on **Keep awake with lid closed** in the menu. It is off by default and only active while plugged in. Wallwake turns the flag off again when you unplug, quit, or turn the switch off, and clears a stale flag on the next launch if it crashed. While it is active the left pill gets a bright amber laptop badge, an amber outline and "LID-CLOSED MODE ON", and the menu bar icon turns into a laptop, so you can't miss it.
+Then click the menu bar icon. The menu opens on the **Laptop** tab (the **Options** tab holds the plugged-in modes, stats, Dock tracking and Start at login). The Laptop tab mirrors your Mac: the battery level, and a cable on the left when it is plugged in. Click **Close lid** to turn lid-closed mode on; the drawn lid shuts and glows amber. Click **Open lid** to turn it off. Wallwake also turns the flag off when you quit, and clears a stale flag on the next launch if it crashed.
 
-On battery it also keeps the screen from timing out (otherwise the 2-minute battery display sleep would lock it) and keeps the Mac awake with the lid shut until there has been no keyboard or mouse input for an hour, then sleep returns to normal (the menu shows an info line; click it to pick 30 minutes, 1, 2 or 4 hours, or no limit). A closed Mac in a bag can run hot and drain the battery, hence the limit:
+- **Timer** (on battery): lid-closed mode ends after this long with no keyboard or mouse input, then sleep returns to normal. Click it to cycle 30 min, 1 h (default), 2 h, 4 h or no limit. While it runs on battery it shows the time left. A closed Mac in a bag can run hot and drain the battery, hence the limit.
+- **Lock** (on battery): "No lock" (default) keeps the screen from timing out, so the 2-minute battery display sleep can't lock it. "Can lock" lets the screen turn off and lock while the Mac stays awake.
+- Plugged in, it stays awake with no time limit.
+
+<p>
+  <img src="docs/screenshots/menu-laptop-open.png" alt="Laptop tab: lid open, plugged in" height="230">
+  &nbsp;
+  <img src="docs/screenshots/menu-laptop-closed-battery.png" alt="Laptop tab: lid closed on battery with 47 minutes left" height="230">
+</p>
+
+While it is active the left pill gets a bright amber laptop badge, an amber outline and "LID-CLOSED MODE ON", and the menu bar icon turns into a laptop, so you can't miss it:
 
 <p>
   <img src="docs/screenshots/pill-status-lid.png" alt="Status pill with amber laptop badge and LID-CLOSED MODE ON" height="94">

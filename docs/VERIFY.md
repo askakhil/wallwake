@@ -11,7 +11,7 @@ cd wallwake
 
 ## A. Build and tests
 
-- [ ] **A1.** `swift test` reports **40 tests in 8 suites passed**.
+- [ ] **A1.** `swift test` reports **41 tests in 8 suites passed**.
 - [ ] **A2.** `scripts/bundle.sh` ends with `Done: build/Wallwake.app`, and `archs: arm64`.
 - [ ] **A3.** The repo's **Actions** tab shows a green CI run on `main`.
 
@@ -67,11 +67,12 @@ cd wallwake
 
 ## G. Lid-closed mode (plug in first)
 
+- [ ] **G10.** Menu opens on the Laptop tab; switching to Options shows modes, stats, Dock, Start at login; the timer chip cycles and the lock chip toggles.
 - [ ] **G9.** With lid-closed mode on, unplug: `pmset -g | grep SleepDisabled` stays 1 and the badge stays. Untick it: flag returns to 0.
 
-- [ ] **G1.** Before setup, menu → **Keep awake with lid closed** shows a "One-time setup needed" alert and stays off. (Developer-tested: the flag turns on, resets on quit, and a stale flag is cleared on launch.)
+- [ ] **G1.** Before setup, menu → Laptop tab → **Close lid** shows a "One-time setup needed" alert and stays off. (Developer-tested: the flag turns on, resets on quit, and a stale flag is cleared on launch.)
 - [ ] **G2.** Run `scripts/setup-lid-mode.sh`. It prints the rule, asks for your password once, and ends with `OK: installed`.
-- [ ] **G3.** Turn **Keep awake with lid closed** on. `pmset -g | grep SleepDisabled` shows `1`.
+- [ ] **G3.** Click **Close lid** on the Laptop tab. `pmset -g | grep SleepDisabled` shows `1`.
 - [ ] **G4.** Close the lid with no external display. After a minute, open it: the Mac never slept (a download or `ping` kept running).
 - [ ] **G5.** Unplug the charger. `pmset -g | grep SleepDisabled` goes back to `0` within a few seconds, and the menu item stays ticked but inactive until you plug in again.
 - [ ] **G6.** Plug in again: it returns to `1`. Quit Wallwake: it goes to `0`.

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import WallwakeCore
 
 @MainActor
@@ -8,9 +9,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// Returns false when the one-time sudo rule is not installed.
     var onLidModeChange: ((Bool) -> Bool)?
     var onLidLimitChange: ((TimeInterval) -> Void)?
+    var onLidLockChange: ((Bool) -> Void)?
     var lidBatteryLimit: TimeInterval = 3600
+    var lidAllowLock = false
     var lidModeEnabled = false
     var lidActive = false
+    var batteryPercent: Int?
+    var lidRemaining: TimeInterval?
     private(set) var policy: AwakePolicy
     private(set) var modules: ModuleConfig
     private var item: NSStatusItem?
@@ -18,10 +23,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var modeItems: [AwakeMode: NSMenuItem] = [:]
     private let statsMenu = NSMenu(title: "Stats")
     private let dockItem = NSMenuItem(title: "", action: #selector(enableDockTracking), keyEquivalent: "")
-    private let lidItem = NSMenuItem(title: "Keep awake with lid closed", action: #selector(toggleLidMode), keyEquivalent: "")
-    private let lidNoteItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let lidLimitMenu = NSMenu()
-    private static let lidLimits: [(String, TimeInterval)] = [("30 minutes", 1800), ("1 hour", 3600), ("2 hours", 7200), ("4 hours", 14400), ("No limit", .infinity)]
+    private let laptopModel = LaptopPanelModel()
+    private let laptopItem = NSMenuItem()
+    private let tabs = NSSegmentedControl()
+    private var optionItems: [NSMenuItem] = []
+    private let tabKey = "menuTab"
     private let loginItem = NSMenuItem(title: "Start at login", action: #selector(toggleLogin), keyEquivalent: "")
 
     init(policy: AwakePolicy, modules: ModuleConfig) {
@@ -37,11 +43,23 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         headlineItem.isEnabled = false
         menu.addItem(headlineItem)
-        menu.addItem(.separator())
+        menu.addItem(tabItem())
 
+        laptopModel.toggleLid = { [weak self] in self?.toggleLidMode() }
+        laptopModel.cycleLimit = { [weak self] in self?.cycleLidLimit() }
+        laptopModel.toggleLock = { [weak self] in self?.toggleLidLock() }
+        let host = NSHostingView(rootView: LaptopPanelView(model: laptopModel))
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        laptopItem.view = host
+        menu.addItem(laptopItem)
+
+        func option(_ menuItem: NSMenuItem) {
+            optionItems.append(menuItem)
+            menu.addItem(menuItem)
+        }
         let header = NSMenuItem(title: "When plugged in:", action: nil, keyEquivalent: "")
         header.isEnabled = false
-        menu.addItem(header)
+        option(header)
         for mode in AwakeMode.allCases {
             let modeItem = NSMenuItem(title: mode.menuTitle, action: #selector(selectMode(_:)), keyEquivalent: "")
             modeItem.target = self
@@ -50,35 +68,25 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             modeItem.onStateImage = NSImage(systemSymbolName: "largecircle.fill.circle", accessibilityDescription: "Selected")
             modeItem.offStateImage = NSImage(systemSymbolName: "circle", accessibilityDescription: "Not selected")
             modeItems[mode] = modeItem
-            menu.addItem(modeItem)
+            option(modeItem)
         }
-        menu.addItem(.separator())
+        option(.separator())
 
         let statsItem = NSMenuItem(title: "Stats beside the Dock", action: nil, keyEquivalent: "")
         statsMenu.delegate = self
         statsMenu.autoenablesItems = false
         statsItem.submenu = statsMenu
-        menu.addItem(statsItem)
+        option(statsItem)
         dockItem.target = self
-        menu.addItem(dockItem)
-        menu.addItem(.separator())
-
-        lidItem.target = self
-        menu.addItem(lidItem)
-        lidNoteItem.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
-        lidNoteItem.indentationLevel = 1
-        lidNoteItem.submenu = lidLimitMenu
-        for (title, value) in Self.lidLimits {
-            let option = NSMenuItem(title: title, action: #selector(pickLidLimit(_:)), keyEquivalent: "")
-            option.target = self
-            option.representedObject = value
-            lidLimitMenu.addItem(option)
-        }
-        menu.addItem(lidNoteItem)
-        menu.addItem(.separator())
+        option(dockItem)
+        option(.separator())
         loginItem.target = self
-        menu.addItem(loginItem)
+        option(loginItem)
+
+        menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Wallwake", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        tabs.selectedSegment = UserDefaults.standard.integer(forKey: tabKey)
+        showTab(tabs.selectedSegment)
 
         item.menu = menu
         self.item = item
@@ -100,8 +108,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             menuItem.state = itemMode == mode ? .on : .off
         }
         loginItem.state = LoginItem.isEnabled ? .on : .off
-        lidItem.state = lidModeEnabled ? .on : .off
-        refreshLidLimit()
+        laptopModel.onACPower = onACPower
+        laptopModel.batteryPercent = batteryPercent
+        laptopModel.lidModeEnabled = lidModeEnabled
+        laptopModel.lidActive = lidActive
+        laptopModel.limit = lidBatteryLimit
+        laptopModel.allowLock = lidAllowLock
+        laptopModel.remaining = lidRemaining
         let trusted = DockFrameReader.isTrusted
         dockItem.title = trusted ? "Following the Dock's edges" : "Follow the Dock's edges (needs Accessibility)…"
         dockItem.state = trusted ? .on : .off
@@ -198,13 +211,47 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         onPolicyChange?(policy)
     }
 
-    @objc private func toggleLidMode() {
+    // MARK: Tabs
+
+    private func tabItem() -> NSMenuItem {
+        tabs.segmentCount = 2
+        tabs.setImage(NSImage(systemSymbolName: "laptopcomputer", accessibilityDescription: nil), forSegment: 0)
+        tabs.setLabel("Laptop", forSegment: 0)
+        tabs.setImage(NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: nil), forSegment: 1)
+        tabs.setLabel("Options", forSegment: 1)
+        tabs.segmentDistribution = .fillEqually
+        tabs.trackingMode = .selectOne
+        tabs.target = self
+        tabs.action = #selector(tabChanged)
+        let width: CGFloat = 340
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 34))
+        tabs.frame = NSRect(x: 14, y: 4, width: width - 28, height: 26)
+        container.addSubview(tabs)
+        let tabItem = NSMenuItem()
+        tabItem.view = container
+        return tabItem
+    }
+
+    @objc private func tabChanged() {
+        UserDefaults.standard.set(tabs.selectedSegment, forKey: tabKey)
+        showTab(tabs.selectedSegment)
+    }
+
+    private func showTab(_ index: Int) {
+        laptopItem.isHidden = index != 0
+        for option in optionItems { option.isHidden = index == 0 }
+    }
+
+    // MARK: Lid-closed mode
+
+    private func toggleLidMode() {
         let wanted = !lidModeEnabled
         if onLidModeChange?(wanted) == true {
             lidModeEnabled = wanted
-            lidItem.state = wanted ? .on : .off
+            laptopModel.lidModeEnabled = wanted
             return
         }
+        item?.menu?.cancelTracking()
         let alert = NSAlert()
         alert.messageText = "One-time setup needed"
         alert.informativeText = """
@@ -215,24 +262,21 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         It asks for your password once, shows the rule before installing it, and can be removed with --remove.
         """
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        DispatchQueue.main.async { alert.runModal() }
     }
 
-    private func refreshLidLimit() {
-        let name = Self.lidLimits.first { $0.1 == lidBatteryLimit }?.0.lowercased() ?? "1 hour"
-        lidNoteItem.title = lidBatteryLimit.isFinite
-            ? "On battery: stops after \(name) with no input"
-            : "On battery: no time limit"
-        for option in lidLimitMenu.items {
-            option.state = (option.representedObject as? TimeInterval) == lidBatteryLimit ? .on : .off
-        }
+    private func cycleLidLimit() {
+        let limits = LaptopPanelModel.limits
+        let next = limits[((limits.firstIndex(of: lidBatteryLimit) ?? 1) + 1) % limits.count]
+        lidBatteryLimit = next
+        laptopModel.limit = next
+        onLidLimitChange?(next)
     }
 
-    @objc private func pickLidLimit(_ sender: NSMenuItem) {
-        guard let value = sender.representedObject as? TimeInterval else { return }
-        lidBatteryLimit = value
-        refreshLidLimit()
-        onLidLimitChange?(value)
+    private func toggleLidLock() {
+        lidAllowLock.toggle()
+        laptopModel.allowLock = lidAllowLock
+        onLidLockChange?(lidAllowLock)
     }
 
     func showLidError(_ message: String) {
@@ -240,7 +284,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         alert.messageText = "Lid-closed mode could not turn on"
         alert.informativeText = "macOS refused the sleep override, so Wallwake switched it back off.\n\n\(message)"
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        item?.menu?.cancelTracking()
+        DispatchQueue.main.async { alert.runModal() }
     }
 
     @objc private func toggleLogin() {

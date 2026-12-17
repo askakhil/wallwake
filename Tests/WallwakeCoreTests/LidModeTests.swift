@@ -23,6 +23,15 @@ struct LidModeTests {
         #expect(!LidModePolicy(enabled: false, allowOnBattery: true).shouldDisableSleep(onACPower: false))
     }
 
+    @Test("Countdown only on battery with a finite limit")
+    func remaining() {
+        let p = LidModePolicy(enabled: true, allowOnBattery: true)
+        #expect(p.remaining(onACPower: false, batteryElapsed: 600) == 3000)
+        #expect(p.remaining(onACPower: true, batteryElapsed: 600) == nil)
+        #expect(p.remaining(onACPower: false, batteryElapsed: 9999) == 0)
+        #expect(LidModePolicy(enabled: true, allowOnBattery: true, batteryLimit: .infinity).remaining(onACPower: false, batteryElapsed: 1) == nil)
+    }
+
     @Test("Sudoers rule allows exactly the two pmset commands")
     func sudoers() {
         let rule = LidModeSetup.sudoersRule(user: "sam")

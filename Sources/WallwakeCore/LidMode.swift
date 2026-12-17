@@ -9,11 +9,20 @@ public struct LidModePolicy: Equatable, Sendable {
     public var enabled: Bool
     public var allowOnBattery: Bool
     public var batteryLimit: TimeInterval
+    /// On battery, let the screen turn off and lock while the Mac stays awake.
+    public var allowLock: Bool
 
-    public init(enabled: Bool = false, allowOnBattery: Bool = false, batteryLimit: TimeInterval = LidModePolicy.defaultBatteryLimit) {
+    public init(enabled: Bool = false, allowOnBattery: Bool = false, batteryLimit: TimeInterval = LidModePolicy.defaultBatteryLimit, allowLock: Bool = false) {
         self.enabled = enabled
         self.allowOnBattery = allowOnBattery
         self.batteryLimit = batteryLimit
+        self.allowLock = allowLock
+    }
+
+    /// Minutes left before the idle limit ends the override on battery; nil when no countdown applies.
+    public func remaining(onACPower: Bool, batteryElapsed: TimeInterval) -> TimeInterval? {
+        guard enabled, allowOnBattery, !onACPower, batteryLimit.isFinite else { return nil }
+        return max(0, batteryLimit - batteryElapsed)
     }
 
     /// `batteryElapsed` is seconds since the last keyboard/mouse input (only used on battery).

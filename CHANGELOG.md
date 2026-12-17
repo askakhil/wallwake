@@ -21,6 +21,7 @@
 - Optional lid-closed mode (`pmset disablesleep`) behind a one-time, two-command sudo rule (`scripts/setup-lid-mode.sh`); plugged-in only, resets on unplug, quit and relaunch.
 - Lid-closed mode also works on battery (single menu option with an info line; the limit is selectable from 30 minutes to no limit): until the Mac has had no input for 1 hour, then normal sleep returns.
 - Fix: lid-closed mode on battery now also holds the display, so the battery display-sleep timer no longer locks the Mac with the lid shut.
+- Menu is now two tabs: **Laptop** (default) mirrors the Mac with battery level and a cable when plugged in, a Close lid / Open lid button for lid-closed mode, a timer (idle limit on battery, shows time left) and a lock switch; **Options** holds the rest.
 - While lid-closed mode is active, the status pill shows a bright amber laptop badge, amber outline and "LID-CLOSED MODE ON" (also when collapsed), and the menu bar icon becomes a laptop.
 - Responsive pills: compact labels, then "+n" hidden stats; status pill collapses to icons, then to its dot.
 - SwiftPM scaffold: `WallwakeCore` library, `Wallwake` app, Swift Testing suite.
