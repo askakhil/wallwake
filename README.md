@@ -165,7 +165,7 @@ It asks for your password once, shows the rule, validates it with `visudo`, and 
 
 Then turn on **Keep awake with lid closed** in the menu. It is off by default and only active while plugged in. Wallwake turns the flag off again when you unplug, quit, or turn the switch off, and clears a stale flag on the next launch if it crashed. While it is active the left pill gets a bright amber laptop badge, an amber outline and "LID-CLOSED MODE ON", and the menu bar icon turns into a laptop, so you can't miss it.
 
-On battery it keeps the Mac awake with the lid shut until there has been no keyboard or mouse input for an hour, then sleep returns to normal (the menu shows an info line; click it to pick 30 minutes, 1, 2 or 4 hours, or no limit). A closed Mac in a bag can run hot and drain the battery, hence the limit:
+On battery it also keeps the screen from timing out (otherwise the 2-minute battery display sleep would lock it) and keeps the Mac awake with the lid shut until there has been no keyboard or mouse input for an hour, then sleep returns to normal (the menu shows an info line; click it to pick 30 minutes, 1, 2 or 4 hours, or no limit). A closed Mac in a bag can run hot and drain the battery, hence the limit:
 
 <p>
   <img src="docs/screenshots/pill-status-lid.png" alt="Status pill with amber laptop badge and LID-CLOSED MODE ON" height="94">

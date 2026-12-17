@@ -19,7 +19,12 @@ public struct AwakePolicy: Equatable, Sendable {
         self.keepDisplayAwake = keepDisplayAwake
     }
 
-    public func decision(onACPower: Bool) -> AwakeDecision {
+    /// `lidModeActive`: the lid-closed override is on. On battery it also holds the display,
+    /// otherwise the battery display-sleep timer turns the screen off and macOS locks it.
+    public func decision(onACPower: Bool, lidModeActive: Bool = false) -> AwakeDecision {
+        if lidModeActive, !onACPower {
+            return AwakeDecision(holdSystemAwake: true, holdDisplayAwake: keepDisplayAwake)
+        }
         guard enabled, onACPower else { return .release }
         return AwakeDecision(holdSystemAwake: true, holdDisplayAwake: keepDisplayAwake)
     }

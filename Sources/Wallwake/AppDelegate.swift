@@ -91,7 +91,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func reevaluate() {
-        engine.apply(policy.decision(onACPower: power.reading.onACPower))
         let onAC = power.reading.onACPower
         let watchIdle = !onAC && lidPolicy.enabled && lidPolicy.allowOnBattery
         if watchIdle, batteryTimer == nil {
@@ -110,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusItem?.lidModeEnabled = false
             statusItem?.showLidError(lid.lastError)
         }
+        engine.apply(policy.decision(onACPower: onAC, lidModeActive: lid.applied))
         refreshOverlay()
     }
 

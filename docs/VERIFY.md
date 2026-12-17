@@ -11,7 +11,7 @@ cd wallwake
 
 ## A. Build and tests
 
-- [ ] **A1.** `swift test` reports **39 tests in 8 suites passed**.
+- [ ] **A1.** `swift test` reports **40 tests in 8 suites passed**.
 - [ ] **A2.** `scripts/bundle.sh` ends with `Done: build/Wallwake.app`, and `archs: arm64`.
 - [ ] **A3.** The repo's **Actions** tab shows a green CI run on `main`.
 

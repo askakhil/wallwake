@@ -24,4 +24,12 @@ struct AwakePolicyTests {
         let decision = AwakePolicy(keepDisplayAwake: false).decision(onACPower: true)
         #expect(decision == AwakeDecision(holdSystemAwake: true, holdDisplayAwake: false))
     }
+
+    @Test("Lid-closed mode on battery holds system and display")
+    func lidModeOnBattery() {
+        let p = AwakePolicy()
+        #expect(p.decision(onACPower: false, lidModeActive: true) == AwakeDecision(holdSystemAwake: true, holdDisplayAwake: true))
+        #expect(p.decision(onACPower: false, lidModeActive: false) == .release)
+        #expect(AwakePolicy(enabled: true, keepDisplayAwake: false).decision(onACPower: false, lidModeActive: true) == AwakeDecision(holdSystemAwake: true, holdDisplayAwake: false))
+    }
 }
