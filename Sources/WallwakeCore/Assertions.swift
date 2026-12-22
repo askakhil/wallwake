@@ -82,6 +82,15 @@ public struct AssertionSnapshot: Equatable, Sendable {
         }
     }
 
+    /// True while an app is recording from a microphone, e.g. during a voice call.
+    /// CoreAudio holds a sleep blocker named after the input device for as long as it runs.
+    public static func microphoneInUse(records: [AssertionRecord]) -> Bool {
+        records.contains {
+            $0.level > 0 && $0.processName == "coreaudiod"
+                && ($0.name.contains(":input.") || $0.name.contains("Microphone"))
+        }
+    }
+
     public func status(wallwake: AwakeDecision = .release) -> AwakeStatus {
         if wallwake.holdDisplayAwake || holders.contains(where: \.holdsDisplay) { return .displayAwake }
         if wallwake.holdSystemAwake || !holders.isEmpty { return .systemAwakeOnly }

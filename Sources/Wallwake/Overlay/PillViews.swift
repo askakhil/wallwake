@@ -14,7 +14,7 @@ struct StatusPill: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if state.lidClosedActive { LidChip() }
+            if state.lidClosedActive || state.lidFailing { LidChip(color: state.lidFailing ? .red : .orange) }
             Circle()
                 .fill(tint)
                 .frame(width: 9, height: 9)
@@ -23,8 +23,8 @@ struct StatusPill: View {
             if variant == .full {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.system(size: 12, weight: .semibold))
-                    Text(subtitle).font(.system(size: 10, weight: state.lidClosedActive ? .bold : .regular))
-                        .foregroundStyle(state.lidClosedActive ? Color.orange : Color.secondary)
+                    Text(subtitle).font(.system(size: 10, weight: lidAccent == nil ? .regular : .bold))
+                        .foregroundStyle(lidAccent ?? Color.secondary)
                 }
             }
 
@@ -52,7 +52,11 @@ struct StatusPill: View {
                 }
             }
         }
-        .modifier(PillChrome(height: height, accent: state.lidClosedActive ? .orange : nil))
+        .modifier(PillChrome(height: height, accent: lidAccent))
+    }
+
+    private var lidAccent: Color? {
+        state.lidFailing ? .red : (state.lidClosedActive ? .orange : nil)
     }
 
     private var tint: Color {
@@ -72,6 +76,7 @@ struct StatusPill: View {
     }
 
     private var subtitle: String {
+        if state.lidFailing { return "LID-CLOSED MODE FAILED" }
         if state.lidClosedActive { return "LID-CLOSED MODE ON" }
         if state.wallwakeHolding { return "Wallwake · on power" }
         if state.mode == .off { return "Wallwake off" }
@@ -79,15 +84,17 @@ struct StatusPill: View {
     }
 }
 
-/// Bright amber laptop badge, shown while lid-closed mode is actually holding the Mac awake.
+/// Bright laptop badge: amber while lid-closed mode is holding the Mac awake, red when it failed.
 struct LidChip: View {
+    var color: Color = .orange
+
     var body: some View {
         Image(systemName: "laptopcomputer")
             .font(.system(size: 15, weight: .bold))
             .foregroundStyle(.black)
             .frame(width: 32, height: 26)
-            .background(Color.orange, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .shadow(color: .orange.opacity(0.9), radius: 6)
+            .background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .shadow(color: color.opacity(0.9), radius: 6)
     }
 }
 

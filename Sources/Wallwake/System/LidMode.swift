@@ -1,4 +1,5 @@
 import Foundation
+import IOKit
 import OSLog
 import WallwakeCore
 
@@ -7,7 +8,9 @@ import WallwakeCore
 @MainActor
 final class LidModeController {
     private let log = Logger(subsystem: WallwakeInfo.bundleIdentifier, category: "lidmode")
-    private(set) var applied = false
+    private var state = LidOverride()
+    var applied: Bool { state.applied }
+    var failing: Bool { state.failing }
     private(set) var lastError = ""
 
     nonisolated static func run(_ launchPath: String, _ arguments: [String]) -> (status: Int32, output: String) {
@@ -29,18 +32,31 @@ final class LidModeController {
         return run("/usr/bin/sudo", args).status == 0
     }
 
+    /// The kernel's live value, not what Wallwake last asked for.
     static var systemFlagIsOn: Bool {
-        LidModeSetup.isSleepDisabled(pmsetOutput: run(LidModeSetup.pmsetPath, ["-g"]).output)
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard root != 0 else { return false }
+        defer { IOObjectRelease(root) }
+        return IORegistryEntryCreateCFProperty(root, "SleepDisabled" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? Bool ?? false
     }
 
-    /// Returns false if sudo refused (rule missing).
-    @discardableResult
-    func set(disabled: Bool) -> Bool {
+    func sync(wanted: Bool) {
+        let before = state
+        state.sync(wanted: wanted, readFlag: { Self.systemFlagIsOn }, setFlag: { self.setFlag($0) })
+        if state != before {
+            log.notice("Lid-closed mode \(self.applied ? "on" : (self.failing ? "FAILING" : "off"), privacy: .public)")
+        }
+    }
+
+    private func setFlag(_ disabled: Bool) -> Bool {
         let args = ["-n", LidModeSetup.pmsetPath] + LidModeSetup.pmsetArguments(disable: disabled)
         let result = Self.run("/usr/bin/sudo", args)
-        if result.status == 0 {
-            applied = disabled
-            log.notice("Lid-closed mode \(disabled ? "on" : "off", privacy: .public)")
+        lastError = "pmset ran, but macOS did not change the setting."
+        log.notice("Set SleepDisabled \(disabled ? 1 : 0): exit \(result.status)")
+        guard result.status != 0 else {
+            // powerd may apply the change a moment after pmset returns.
+            for _ in 0..<20 where Self.systemFlagIsOn != disabled { usleep(50_000) }
             return true
         }
         lastError = "sudo exited \(result.status): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))"
@@ -48,16 +64,9 @@ final class LidModeController {
         return false
     }
 
-    /// Make the system flag match what the policy wants; only touches it when it differs.
-    func reconcile(wanted: Bool) {
-        if wanted != applied || (!wanted && Self.systemFlagIsOn && applied) {
-            set(disabled: wanted)
-        }
-    }
-
     /// On launch: clear a flag left behind by a crash, unless the user wants it on right now.
     func clearStaleFlag(keepIfWanted wanted: Bool) {
         guard !wanted, Self.systemFlagIsOn, Self.isSetUp else { return }
-        set(disabled: false)
+        _ = setFlag(false)
     }
 }

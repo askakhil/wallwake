@@ -33,10 +33,13 @@ enum PillRenderer {
         lidState.lidClosedActive = true
         try write(StatusPill(state: lidState, height: 66), to: outputDirectory, "pill-status-lid.png")
         try write(StatusPill(state: lidState, variant: .iconsOnly, height: 66), to: outputDirectory, "pill-status-lid-icons.png")
+        var failState = state
+        failState.lidFailing = true
+        try write(StatusPill(state: failState, height: 66), to: outputDirectory, "pill-status-lid-failed.png")
         try write(StatsPill(values: state.metrics, rows: rows, height: 66), to: outputDirectory, "pill-stats-dock-height.png")
         try MainActor.assumeIsolated {
             try write(panel { $0.onACPower = true; $0.batteryPercent = 95 }, to: outputDirectory, "menu-laptop-open.png")
-            try write(panel { $0.batteryPercent = 64; $0.lidModeEnabled = true; $0.lidActive = true; $0.remaining = 2820 }, to: outputDirectory, "menu-laptop-closed-battery.png")
+            try write(panel { $0.batteryPercent = 64; $0.lidModeEnabled = true; $0.lidActive = true; $0.limit = 3600; $0.remaining = 2820 }, to: outputDirectory, "menu-laptop-closed-battery.png")
             try write(panel { $0.batteryPercent = 18; $0.lidModeEnabled = true; $0.lidActive = true; $0.limit = .infinity; $0.allowLock = true }, to: outputDirectory, "menu-laptop-closed-nolimit.png")
         }
     }

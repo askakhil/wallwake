@@ -13,6 +13,7 @@ struct OverlayState {
     var mode: AwakeMode = .macAndScreen
     var wallwakeHolding = false
     var lidClosedActive = false
+    var lidFailing = false
     var badges: [HolderBadge] = []
     var metrics = MetricValues()
     var modules = ModuleConfig.default

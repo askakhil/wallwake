@@ -12,7 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let sampler = MetricsSampler()
     private let lid = LidModeController()
     private var lidPolicy = PolicyStore.lidMode
-    private var batteryTimer: Timer?
+    private var lidTimer: Timer?
+    private var lastCall: Date?
     private var policy = AwakePolicy()
     private var statusItem: StatusItemController?
 
@@ -35,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if enabled, !LidModeController.isSetUp { return false }
                 self.lidPolicy.enabled = enabled
                 PolicyStore.lidMode = self.lidPolicy
-                self.reevaluate()
+                self.reevaluate(userAction: true)
                 return true
             }
             controller.onLidLimitChange = { [weak self] limit in
@@ -75,7 +76,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.overlay.state.update(metrics: values)
             self?.overlay.render()
         }
-        lid.clearStaleFlag(keepIfWanted: lidPolicy.shouldDisableSleep(onACPower: power.reading.onACPower))
+        lid.clearStaleFlag(keepIfWanted: lidPolicy.shouldDisableSleep(onACPower: power.reading.onACPower, batteryPercent: power.reading.batteryPercent))
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reevaluate() }
+        }
         power.start()
         scanner.start()
         overlay.start()
@@ -85,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         engine.apply(.release)
-        if lid.applied { lid.set(disabled: false) }
+        lid.sync(wanted: false)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -97,33 +101,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sampler.enabled = modules.enabledKinds
     }
 
-    private func reevaluate() {
+    /// `userAction`: the user just clicked, so a failure may show an alert. Otherwise it only
+    /// shows in the pill and menu, because the lid may be shut.
+    private func reevaluate(userAction: Bool = false) {
         let onAC = power.reading.onACPower
-        let watchIdle = !onAC && lidPolicy.enabled && lidPolicy.allowOnBattery
-        if watchIdle, batteryTimer == nil {
-            batteryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-                Task { @MainActor in self?.reevaluate() }
-            }
-        } else if !watchIdle {
-            batteryTimer?.invalidate()
-            batteryTimer = nil
-        }
-        let elapsed = watchIdle ? CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) : 0
-        let wanted = lidPolicy.shouldDisableSleep(onACPower: onAC, batteryElapsed: elapsed)
-        if lid.applied != wanted, !lid.set(disabled: wanted), wanted {
-            lidPolicy.enabled = false
-            PolicyStore.lidMode = lidPolicy
-            statusItem?.lidModeEnabled = false
-            statusItem?.showLidError(lid.lastError)
-        }
+        let idle = lidPolicy.enabled && !onAC ? idleSeconds() : 0
+        lid.sync(wanted: lidPolicy.shouldDisableSleep(onACPower: onAC, idle: idle, batteryPercent: power.reading.batteryPercent))
+        updateLidTimer()
+        if lid.failing, userAction { statusItem?.showLidError(lid.lastError) }
         engine.apply(policy.decision(onACPower: onAC, lidModeActive: lid.applied, lidAllowsLock: lidPolicy.allowLock))
-        statusItem?.lidRemaining = lidPolicy.remaining(onACPower: onAC, batteryElapsed: elapsed)
+        statusItem?.lidRemaining = lidPolicy.remaining(onACPower: onAC, idle: idle)
         refreshOverlay()
+    }
+
+    /// While lid-closed mode is on, re-check every 30 s, also while a menu is open.
+    private func updateLidTimer() {
+        guard lidPolicy.enabled || lid.applied else {
+            lidTimer?.invalidate()
+            lidTimer = nil
+            return
+        }
+        guard lidTimer == nil else { return }
+        let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reevaluate() }
+        }
+        timer.tolerance = 5
+        RunLoop.main.add(timer, forMode: .common)
+        lidTimer = timer
+    }
+
+    /// Seconds since the last keyboard or mouse input, or since a microphone was last in use.
+    private func idleSeconds() -> TimeInterval {
+        if AssertionSnapshot.microphoneInUse(records: AssertionScanner.readRecords()) { lastCall = Date() }
+        let input = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        return min(input, lastCall.map { Date().timeIntervalSince($0) } ?? .infinity)
     }
 
     private func refreshOverlay() {
         overlay.state.lidClosedActive = lid.applied
+        overlay.state.lidFailing = lid.failing
         statusItem?.lidActive = lid.applied
+        statusItem?.lidFailing = lid.failing
         statusItem?.batteryPercent = power.reading.batteryPercent
         overlay.state.update(power: power.reading, holding: engine.holding, snapshot: scanner.snapshot, mode: AwakeMode(policy: policy))
         overlay.render()

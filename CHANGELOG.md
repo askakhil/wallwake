@@ -22,6 +22,10 @@
 - Lid-closed mode also works on battery (single menu option with an info line; the limit is selectable from 30 minutes to no limit): until the Mac has had no input for 1 hour, then normal sleep returns.
 - Fix: lid-closed mode on battery now also holds the display, so the battery display-sleep timer no longer locks the Mac with the lid shut.
 - Menu is now two tabs: **Laptop** (default) mirrors the Mac with battery level and a cable when plugged in, a Close lid / Open lid button for lid-closed mode, a timer (idle limit on battery, shows time left) and a lock switch; **Options** holds the rest.
+- Lid-closed mode has no time limit by default and lets the Mac sleep at 5% battery. An app using a microphone (a voice call) counts as activity for the idle timer.
+- Fix: Wallwake now reads the real sleep setting every 30 seconds and after each wake, and sets it again if something else reset it.
+- Fix: one failed attempt no longer turns lid-closed mode off. Wallwake keeps retrying, and the pill and menu show "LID-CLOSED MODE FAILED" in red.
+- `scripts/lid-audio-report.sh` and `docs/LID-AUDIO-TEST.md` for testing voice calls with the lid shut; `docs/AUDIT-2026-12-22.md` lists known gaps.
 - While lid-closed mode is active, the status pill shows a bright amber laptop badge, amber outline and "LID-CLOSED MODE ON" (also when collapsed), and the menu bar icon becomes a laptop.
 - Responsive pills: compact labels, then "+n" hidden stats; status pill collapses to icons, then to its dot.
 - SwiftPM scaffold: `WallwakeCore` library, `Wallwake` app, Swift Testing suite.

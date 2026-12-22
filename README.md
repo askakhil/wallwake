@@ -40,7 +40,7 @@ Apps like Claude and Muse stop your Mac from going to **sleep**, but they still 
 
 Wallwake fixes both:
 
-- It keeps the display and the Mac awake **only while plugged in**, and lets go the moment you unplug.
+- It keeps the display and the Mac awake **while plugged in**, and lets go the moment you unplug, unless you turn on lid-closed mode.
 - It shows **which apps** are keeping your Mac awake, in small pills next to the Dock instead of the crowded menu bar.
 
 ## Features
@@ -48,12 +48,12 @@ Wallwake fixes both:
 | | |
 |---|---|
 | 🔌 **Awake on power only** | Holds display and system sleep off on AC; releases within a second of unplugging |
-| 🧹 **Nothing to undo** | No `sudo`, no `pmset` changes; quitting or crashing releases everything |
+| 🧹 **Nothing to undo** | No `sudo`, no `pmset` changes; quitting or crashing releases everything. Lid-closed mode is the one exception (see below) |
 | 👀 **Who's holding it** | Shows the icon of every app keeping the Mac awake; a green corner dot means it keeps the display on |
 | 🧭 **Dock-hugging pills** | Sit right against the Dock's edges at the Dock's exact height, tucked below its icons, and glide along as it grows, shrinks or is resized; show on every Space and over fullscreen apps; click-through |
 | 📊 **Live stats** | Power draw, battery, download/upload speed, CPU, GPU, RAM, SoC temperature. Updated every second; each can be turned on or off, put in the top or bottom row, and reordered |
 | 📐 **Responsive** | When the gap beside the Dock shrinks, labels shorten, then stats drop off with a "+n", then the status pill collapses to icons and finally to its dot |
-| 🔒 **Lid-closed mode** | Optional. Keeps the Mac awake with the lid shut and no external display; plugged in by default, also on battery (stops after 1 hour with no input); resets on quit or relaunch |
+| 🔒 **Lid-closed mode** | Optional. Keeps the Mac awake with the lid shut and no external display, plugged in or on battery (down to 5%, with an optional idle timer). Re-checks itself every 30 seconds and turns red if macOS refuses; resets on quit |
 | 🖥️ **CLI status** | `Wallwake --status` prints the same information in Terminal |
 
 ### Status dot
@@ -151,7 +151,7 @@ The top line uses the same wording as the pill. Pick one mode:
 
 **Stats beside the Dock** opens a submenu with one entry per stat (✓ when shown). Each entry has **Show**, **Top row / Bottom row** and **Move left / Move right**, and there's a **Reset stats layout** at the end. Changes apply instantly and persist.
 
-Modes apply only while plugged in.
+These modes apply only while plugged in. On battery, only lid-closed mode keeps the Mac awake.
 
 ### Lid-closed mode (clamshell without an external display)
 
@@ -165,7 +165,9 @@ It asks for your password once, shows the rule, validates it with `visudo`, and 
 
 Then click the menu bar icon. The menu opens on the **Laptop** tab (the **Options** tab holds the plugged-in modes, stats, Dock tracking and Start at login). The Laptop tab mirrors your Mac: the battery level, and a cable on the left when it is plugged in. Click **Close lid** to turn lid-closed mode on; the drawn lid shuts and glows amber. Click **Open lid** to turn it off. Wallwake also turns the flag off when you quit, and clears a stale flag on the next launch if it crashed.
 
-- **Timer** (on battery): lid-closed mode ends after this long with no keyboard or mouse input, then sleep returns to normal. Click it to cycle 30 min, 1 h (default), 2 h, 4 h or no limit. While it runs on battery it shows the time left. A closed Mac in a bag can run hot and drain the battery, hence the limit.
+- **Timer** (on battery): **No limit** by default. Click it to cycle 30 min, 1 h, 2 h, 4 h or no limit. With a limit, lid-closed mode pauses after that long with no keyboard or mouse input and no app using a microphone, so a voice call never counts as idle. While it counts down it shows the time left.
+- **Low battery:** at 5% it lets the Mac sleep, whatever the timer says, so open work survives.
+- **Self-check:** every 30 seconds, and after every wake, Wallwake reads the real macOS setting. If something else reset it, Wallwake sets it again. If macOS refuses, the pill turns red with "LID-CLOSED MODE FAILED" and Wallwake keeps retrying.
 - **Lock** (on battery): "No lock" (default) keeps the screen from timing out, so the 2-minute battery display sleep can't lock it. "Can lock" lets the screen turn off and lock while the Mac stays awake.
 - Plugged in, it stays awake with no time limit.
 
@@ -181,9 +183,13 @@ While it is active the left pill gets a bright amber laptop badge, an amber outl
   <img src="docs/screenshots/pill-status-lid.png" alt="Status pill with amber laptop badge and LID-CLOSED MODE ON" height="94">
   &nbsp;
   <img src="docs/screenshots/pill-status-lid-icons.png" alt="Collapsed status pill with amber laptop badge" height="94">
+  &nbsp;
+  <img src="docs/screenshots/pill-status-lid-failed.png" alt="Status pill in red: LID-CLOSED MODE FAILED" height="94">
 </p>
 
-A closed MacBook in a bag can overheat, so leave this off unless you mean it. On battery, Wallwake always lets your Mac sleep. The icon is filled while Wallwake holds the Mac awake, and slashed when the mode is Off. Your choice persists across restarts. **Start at login** brings Wallwake back after every restart, and **Quit** releases everything.
+**Voice calls with the lid shut:** connect your AirPods or headset *before* you start the call. macOS cuts the built-in microphone in hardware when the lid closes, and an app usually keeps the microphone it started with. [docs/LID-AUDIO-TEST.md](docs/LID-AUDIO-TEST.md) has a test plan, and `scripts/lid-audio-report.sh` shows which microphone a call used. Known gaps are in [docs/AUDIT-2026-12-22.md](docs/AUDIT-2026-12-22.md).
+
+A closed MacBook in a bag can overheat, so leave this off unless you mean it. With lid-closed mode off, Wallwake lets your Mac sleep normally on battery. The icon is filled while Wallwake holds the Mac awake, and slashed when the mode is Off. Your choice persists across restarts. **Start at login** brings Wallwake back after every restart, and **Quit** releases everything.
 
 To keep the menu bar clean, hide the icon (the pills keep working), then relaunch Wallwake:
 
@@ -275,6 +281,7 @@ You can also open `Package.swift` in Xcode.
 | `Tests/WallwakeCoreTests` | Tests, including fixtures captured from a real Mac |
 | `Resources/Info.plist` | Bundle metadata (`LSUIElement`: no Dock or menu bar icon) |
 | `scripts/bundle.sh` | Build → `.app` → ad-hoc sign → verify |
+| `scripts/lid-audio-report.sh` | Timeline of lid, microphone, Bluetooth and lock events for a call |
 | `scripts/install.sh` | Bundle → copy to `/Applications` → launch (registers the login item) |
 | `docs/` | Plan, verification checklist, screenshots |
 
@@ -283,10 +290,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/VERIFY.md](docs/VERIFY.md).
 ## FAQ
 
 **Why not just run `sudo pmset -c sleep 0`?**
-That's a global setting that outlives everything and is easy to forget. Wallwake's effect lasts only while it runs and you're plugged in.
+That's a global setting that outlives everything and is easy to forget. Wallwake's effect lasts only while it runs. If it crashes in lid-closed mode, the setting stays until Wallwake next starts.
 
 **Does it drain my battery?**
-No. On battery it holds nothing, so your normal sleep settings apply.
+Not by default: on battery it holds nothing, so your normal sleep settings apply. Lid-closed mode does, because it keeps the Mac running until 5%.
 
 **Why can't I click the pills?**
 They're click-through so they never get in the way. Clicking with ⌥ held comes with Settings in M4.

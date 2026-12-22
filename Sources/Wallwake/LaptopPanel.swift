@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WallwakeCore
 
 @MainActor
 final class LaptopPanelModel: ObservableObject {
@@ -7,7 +8,8 @@ final class LaptopPanelModel: ObservableObject {
     @Published var batteryPercent: Int?
     @Published var lidModeEnabled = false
     @Published var lidActive = false
-    @Published var limit: TimeInterval = 3600
+    @Published var lidFailing = false
+    @Published var limit = LidModePolicy.defaultBatteryLimit
     @Published var allowLock = false
     @Published var remaining: TimeInterval?
 
@@ -35,7 +37,7 @@ struct LaptopPanelView: View {
             HStack(spacing: 8) {
                 chip(closed ? "Open lid" : "Close lid", symbol: closed ? "laptopcomputer" : "laptopcomputer.slash", tint: closed ? .orange : nil, action: model.toggleLid)
                 chip(timerText, symbol: "timer", tint: nil, action: model.cycleLimit)
-                    .help("On battery, lid-closed mode stops after this long with no input. Click to change.")
+                    .help("On battery, lid-closed mode stops after this long with no keyboard, mouse or call. Click to change.")
                 chip(model.allowLock ? "Can lock" : "No lock", symbol: model.allowLock ? "lock" : "lock.open", tint: nil, action: model.toggleLock)
                     .help("On battery with lid-closed mode on: let the screen turn off and lock, or keep it unlocked.")
             }
@@ -61,11 +63,15 @@ struct LaptopPanelView: View {
     private var statusLine: String {
         guard closed else { return "Lid open: normal behaviour when you shut it. Click Close lid to keep the Mac awake with the lid shut." }
         let lock = model.allowLock ? "screen may lock" : "screen won't lock"
+        if model.lidFailing { return "Lid-closed mode is NOT working: macOS refused the sleep override. Retrying every 30 seconds." }
         if model.onACPower { return "Lid-closed mode on. Plugged in: stays awake with no time limit." }
-        if !model.lidActive { return "Lid-closed mode on, but the idle limit has passed: the Mac can sleep." }
+        if !model.lidActive {
+            let low = (model.batteryPercent ?? 100) <= LidModePolicy.minimumBatteryPercent
+            return "Lid-closed mode paused: \(low ? "the battery is almost empty" : "the idle limit has passed"), so the Mac can sleep."
+        }
         return model.limit.isFinite
-            ? "Lid-closed mode on. On battery: stays awake until \(Int(model.limit / 60)) min with no input, \(lock)."
-            : "Lid-closed mode on. On battery: stays awake until the battery runs out, \(lock)."
+            ? "Lid-closed mode on. On battery: stays awake until \(Int(model.limit / 60)) min with no input or call, \(lock)."
+            : "Lid-closed mode on. On battery: stays awake until \(LidModePolicy.minimumBatteryPercent)% battery, \(lock)."
     }
 
     private var batteryColor: Color {
@@ -144,9 +150,9 @@ struct LaptopPanelView: View {
             }
             .padding(.top, 6)
             if closed {
-                Text("LID-CLOSED MODE ON")
+                Text(model.lidFailing ? "LID-CLOSED MODE FAILED" : (model.lidActive ? "LID-CLOSED MODE ON" : "LID-CLOSED MODE PAUSED"))
                     .font(.system(size: 9, weight: .heavy))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(model.lidFailing ? Color.red : (model.lidActive ? Color.orange : Color.secondary))
                     .padding(.top, 2)
             }
         }

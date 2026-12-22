@@ -10,10 +10,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     var onLidModeChange: ((Bool) -> Bool)?
     var onLidLimitChange: ((TimeInterval) -> Void)?
     var onLidLockChange: ((Bool) -> Void)?
-    var lidBatteryLimit: TimeInterval = 3600
+    var lidBatteryLimit = LidModePolicy.defaultBatteryLimit
     var lidAllowLock = false
     var lidModeEnabled = false
     var lidActive = false
+    var lidFailing = false
     var batteryPercent: Int?
     var lidRemaining: TimeInterval?
     private(set) var policy: AwakePolicy
@@ -112,6 +113,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         laptopModel.batteryPercent = batteryPercent
         laptopModel.lidModeEnabled = lidModeEnabled
         laptopModel.lidActive = lidActive
+        laptopModel.lidFailing = lidFailing
         laptopModel.limit = lidBatteryLimit
         laptopModel.allowLock = lidAllowLock
         laptopModel.remaining = lidRemaining
@@ -267,7 +269,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func cycleLidLimit() {
         let limits = LaptopPanelModel.limits
-        let next = limits[((limits.firstIndex(of: lidBatteryLimit) ?? 1) + 1) % limits.count]
+        let next = limits[((limits.firstIndex(of: lidBatteryLimit) ?? limits.count - 1) + 1) % limits.count]
         lidBatteryLimit = next
         laptopModel.limit = next
         onLidLimitChange?(next)
@@ -282,7 +284,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func showLidError(_ message: String) {
         let alert = NSAlert()
         alert.messageText = "Lid-closed mode could not turn on"
-        alert.informativeText = "macOS refused the sleep override, so Wallwake switched it back off.\n\n\(message)"
+        alert.informativeText = "macOS refused the sleep override, so the Mac can still sleep with the lid shut. Wallwake keeps retrying every 30 seconds.\n\n\(message)"
         alert.addButton(withTitle: "OK")
         item?.menu?.cancelTracking()
         DispatchQueue.main.async { alert.runModal() }

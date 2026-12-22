@@ -1,10 +1,13 @@
 import Foundation
 
 /// Decides whether the system-wide "SleepDisabled" flag (`pmset disablesleep`) should be on.
-/// It is on only when the user asked for it. On AC it stays on; on battery it needs the
-/// separate opt-in and stops once the Mac has had no keyboard/mouse input for `batteryLimit` seconds.
+/// It is on only when the user asked for it. On AC it stays on. On battery it stays on until
+/// the charge drops to `minimumBatteryPercent`, or until `batteryLimit` seconds pass without
+/// activity if the user picked a limit. A voice call counts as activity.
 public struct LidModePolicy: Equatable, Sendable {
-    public static let defaultBatteryLimit: TimeInterval = 3600
+    public static let defaultBatteryLimit: TimeInterval = .infinity
+    /// At this charge the Mac may sleep, so open work survives instead of the battery dying.
+    public static let minimumBatteryPercent = 5
 
     public var enabled: Bool
     public var allowOnBattery: Bool
@@ -19,17 +22,42 @@ public struct LidModePolicy: Equatable, Sendable {
         self.allowLock = allowLock
     }
 
-    /// Minutes left before the idle limit ends the override on battery; nil when no countdown applies.
-    public func remaining(onACPower: Bool, batteryElapsed: TimeInterval) -> TimeInterval? {
+    /// Seconds left before the idle limit ends the override on battery; nil when no countdown applies.
+    public func remaining(onACPower: Bool, idle: TimeInterval) -> TimeInterval? {
         guard enabled, allowOnBattery, !onACPower, batteryLimit.isFinite else { return nil }
-        return max(0, batteryLimit - batteryElapsed)
+        return max(0, batteryLimit - idle)
     }
 
-    /// `batteryElapsed` is seconds since the last keyboard/mouse input (only used on battery).
-    public func shouldDisableSleep(onACPower: Bool, batteryElapsed: TimeInterval = 0) -> Bool {
+    /// `idle` is seconds since the last activity. It and `batteryPercent` only matter on battery.
+    public func shouldDisableSleep(onACPower: Bool, idle: TimeInterval = 0, batteryPercent: Int? = nil) -> Bool {
         guard enabled else { return false }
         if onACPower { return true }
-        return allowOnBattery && batteryElapsed < batteryLimit
+        if let batteryPercent, batteryPercent <= Self.minimumBatteryPercent { return false }
+        return allowOnBattery && idle < batteryLimit
+    }
+}
+
+/// Keeps the system flag matching what the policy wants. The real flag is read back every time,
+/// so a reset by another tool is repaired and a failed change is retried on the next sync.
+public struct LidOverride: Equatable, Sendable {
+    /// Wallwake turned the flag on and it was still on at the last sync.
+    public private(set) var applied = false
+    /// The override is wanted but could not be turned on.
+    public private(set) var failing = false
+
+    public init() {}
+
+    public mutating func sync(wanted: Bool, readFlag: () -> Bool, setFlag: (Bool) -> Bool) {
+        if wanted {
+            if !readFlag() { _ = setFlag(true) }
+            applied = readFlag()
+            failing = !applied
+        } else {
+            // Only undo our own change; another app may have set the flag.
+            if applied, readFlag() { _ = setFlag(false) }
+            applied = applied && readFlag()
+            failing = false
+        }
     }
 }
 
