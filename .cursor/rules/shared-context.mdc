@@ -1,0 +1,8 @@
+---
+description: Project context shared by all AI agents
+alwaysApply: true
+---
+
+Read `AGENT_CONTEXT.md` at the repo root before you start.
+
+When your work changes the project's state, commands or next steps, update `AGENT_CONTEXT.md` in the same change. Keep it free of local paths, private names and secrets.
